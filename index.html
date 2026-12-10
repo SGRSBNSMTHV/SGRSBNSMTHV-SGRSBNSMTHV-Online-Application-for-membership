@@ -1,0 +1,2258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sri Guru Raghavendra Sahakara Bank Hitarakshana Vedike - Depositor Application</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans Kannada -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@600;700&display=swap" rel="stylesheet">
+  <!-- SheetJS for real Excel (.xlsx) Export -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            kannada: ['Noto Sans Kannada', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              900: '#0F2342',
+              800: '#16325C',
+              700: '#1E437A',
+              50: '#F0F4F9',
+            },
+            saffron: {
+              600: '#D97706',
+              500: '#F59E0B',
+              100: '#FEF3C7',
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Toast / Message Notification Container -->
+  <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-3 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- Official Institutional Header -->
+  <header class="bg-navy-900 text-white shadow-lg border-b-4 border-saffron-500">
+    <div class="max-w-6xl mx-auto px-4 py-6 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-navy-700 pb-4 mb-4">
+        <div class="inline-flex items-center gap-2 bg-navy-800 px-3 py-1.5 rounded-lg border border-navy-700 w-fit">
+          <i data-lucide="shield-check" class="w-4 h-4 text-saffron-500"></i>
+          <span class="text-xs font-semibold tracking-wider uppercase text-saffron-100">Reg. No: DRB4/SOR/157/2021-22</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 text-xs sm:text-sm text-slate-200">
+          <span class="inline-flex items-center gap-1.5">
+            <i data-lucide="phone" class="w-4 h-4 text-saffron-500"></i>
+            <a href="tel:9483078990" class="hover:text-white font-medium">9483078990</a>,
+            <a href="tel:8310435128" class="hover:text-white font-medium">8310435128</a>
+          </span>
+        </div>
+      </div>
+
+      <div class="text-center space-y-2">
+        <h2 class="font-kannada text-lg sm:text-2xl font-bold text-saffron-500 tracking-wide">
+          ಶ್ರೀ ಗುರು ರಾಘವೇಂದ್ರ ಸಹಕಾರ ಬ್ಯಾಂಕ್ ಶೇರುದಾರರ ಮತ್ತು ಠೇವಣಿದಾರರ ಹಿತರಕ್ಷಣ ವೇದಿಕೆ
+        </h2>
+        <h1 class="text-xl sm:text-3xl font-extrabold tracking-tight text-white leading-tight">
+          SRI GURU RAGHAVENDRA SAHAKARA BANK SHERUDAARARA MATTHU TEVANIDAARARA HITARAKSHANA VEDIKE
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-300 max-w-2xl mx-auto flex items-center justify-center gap-1.5 pt-1">
+          <i data-lucide="map-pin" class="w-4 h-4 text-saffron-500 shrink-0"></i>
+          <span>Address: No. 1101, 5th Cross, Triveni Road, KN Extension, Yeshwanthapura, Bangalore 560022.</span>
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="bg-white shadow-sm sticky top-0 z-30 border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between py-2 sm:py-0 gap-2">
+        <div class="flex space-x-2">
+          <button id="tab-form-btn" onclick="switchTab('form')" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-3.5 border-b-2 border-navy-900 text-navy-900 font-semibold text-sm transition-colors">
+            <i data-lucide="file-text" class="w-4 h-4"></i>
+            <span>Member Application Form</span>
+          </button>
+          <button id="tab-admin-btn" onclick="switchTab('admin')" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-3.5 border-b-2 border-transparent text-slate-500 hover:text-navy-900 font-semibold text-sm transition-colors">
+            <i data-lucide="lock" id="admin-lock-icon" class="w-4 h-4 text-amber-600"></i>
+            <span>Admin Database & Excel Export</span>
+            <span id="member-count-badge" class="hidden ml-1 bg-saffron-100 text-saffron-600 text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div id="admin-session-badge" class="hidden items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold px-3 py-1 rounded-full">
+            <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span id="admin-active-user">Admin Authenticated</span>
+            <button type="button" onclick="logoutAdmin()" class="ml-1 text-red-600 hover:text-red-800 underline font-bold">Logout</button>
+          </div>
+          <div class="hidden md:flex items-center gap-2 text-xs text-slate-500">
+            <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>Live Google Sheet + Local Excel Sync Active</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-8 sm:px-6 lg:px-8">
+
+    <!-- ==================== VIEW 1: MEMBER APPLICATION FORM ==================== -->
+    <section id="view-form" class="space-y-8">
+      <!-- Form Banner -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span class="inline-block text-xs font-bold uppercase tracking-wider text-saffron-600 bg-saffron-100 px-2.5 py-1 rounded-md mb-2">Official Enrollment</span>
+          <h2 class="text-2xl font-bold text-navy-900">APPLICATION FOR DEPOSITORS</h2>
+          <p class="text-sm text-slate-600 mt-1">Please fill in accurate particulars below. Captured entries are automatically synced to the Vedike's master spreadsheet registry.</p>
+        </div>
+        <button type="button" onclick="resetApplicationForm()" class="self-start sm:self-center inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-navy-900 bg-slate-100 hover:bg-slate-200 px-3.5 py-2 rounded-xl transition">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          <span>Clear Form</span>
+        </button>
+      </div>
+
+      <form id="depositor-form" onsubmit="handleFormSubmit(event)" class="space-y-8">
+
+        <!-- PART - A -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="bg-navy-900 px-6 py-4 flex items-center justify-between">
+            <h3 class="text-lg font-bold text-white tracking-wide flex items-center gap-2">
+              <span class="bg-saffron-500 text-navy-900 text-xs font-extrabold px-2.5 py-1 rounded-md">PART - A</span>
+              <span>Personal & Communication Particulars</span>
+            </h3>
+            <span class="text-xs text-slate-300 hidden sm:inline">* Indicates required fields</span>
+          </div>
+
+          <div class="p-6 space-y-6">
+            <!-- 1. Personal Details -->
+            <div class="border-b border-slate-100 pb-6">
+              <h4 class="text-sm font-bold text-navy-900 uppercase tracking-wider mb-4">1. Depositor Identity</h4>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div>
+                  <label for="depositorName" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                    1(a) Name of Depositor <span class="text-red-600">*</span>
+                  </label>
+                  <input type="text" id="depositorName" required placeholder="Enter full name as per bank records"
+                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none transition">
+                </div>
+
+                <div>
+                  <label for="fatherName" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                    1(b) Father's / Husband's Name <span class="text-red-600">*</span>
+                  </label>
+                  <input type="text" id="fatherName" required placeholder="Enter father's or spouse's name"
+                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none transition">
+                </div>
+
+                <div>
+                  <label for="dob" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                    1(c) Date of Birth <span class="text-red-600">*</span>
+                  </label>
+                  <input type="date" id="dob" required onchange="calculateAgeAndSeniorStatus()"
+                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none transition">
+                  <div id="age-indicator" class="mt-1.5 text-xs font-medium text-slate-500 hidden"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Status -->
+            <div class="border-b border-slate-100 pb-6">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-3">
+                <h4 class="text-sm font-bold text-navy-900 uppercase tracking-wider">2. Status</h4>
+                <span class="text-xs italic text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
+                  (The intention is to give special attention to needy person)
+                </span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition">
+                  <input type="checkbox" name="statusCategory" value="Single" class="w-4 h-4 rounded text-navy-900 focus:ring-navy-700">
+                  <span class="text-sm font-medium text-slate-700">Single</span>
+                </label>
+                <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition">
+                  <input type="checkbox" name="statusCategory" value="Married" class="w-4 h-4 rounded text-navy-900 focus:ring-navy-700">
+                  <span class="text-sm font-medium text-slate-700">Married</span>
+                </label>
+                <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition">
+                  <input type="checkbox" name="statusCategory" value="Widow" class="w-4 h-4 rounded text-navy-900 focus:ring-navy-700">
+                  <span class="text-sm font-medium text-slate-700">Widow</span>
+                </label>
+                <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition">
+                  <input type="checkbox" name="statusCategory" value="Physically Handicapped" class="w-4 h-4 rounded text-navy-900 focus:ring-navy-700">
+                  <span class="text-sm font-medium text-slate-700">Physically Handicapped</span>
+                </label>
+                <label id="senior-citizen-card" class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition">
+                  <input type="checkbox" id="statusSeniorCitizen" name="statusCategory" value="Senior Citizen (above 65 years)" class="w-4 h-4 rounded text-navy-900 focus:ring-navy-700">
+                  <span class="text-sm font-medium text-slate-700">Senior Citizen (&gt;65 yrs)</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- 3. Communication Particulars -->
+            <div class="border-b border-slate-100 pb-6">
+              <h4 class="text-sm font-bold text-navy-900 uppercase tracking-wider mb-4">3. Communication Particulars</h4>
+              <div class="space-y-4">
+                <div>
+                  <label for="postalAddress" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                    3(a) Full Postal Address <span class="text-red-600">*</span>
+                  </label>
+                  <textarea id="postalAddress" rows="2" required placeholder="Door No., Street, Area, City, PIN Code"
+                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none transition"></textarea>
+                </div>
+
+                <div>
+                  <span class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">3(b) Telecommunication</span>
+                  <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label for="landline" class="block text-sm font-semibold text-slate-700 mb-1.5">(1) Landline</label>
+                      <input type="tel" id="landline" placeholder="e.g., 080-23456789"
+                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none transition">
+                    </div>
+
+                    <div>
+                      <label for="mobile" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                        (2) Mobile <span class="text-red-600">*</span>
+                      </label>
+                      <input type="tel" id="mobile" required maxlength="10" pattern="[0-9]{10}" placeholder="10-digit mobile number"
+                        oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)"
+                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none transition">
+                    </div>
+
+                    <div>
+                      <label for="email" class="block text-sm font-semibold text-slate-700 mb-1.5">(3) Email</label>
+                      <input type="email" id="email" placeholder="example@email.com"
+                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none transition">
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. Occupation -->
+            <div class="border-b border-slate-100 pb-6">
+              <h4 class="text-sm font-bold text-navy-900 uppercase tracking-wider mb-1">4. Occupation</h4>
+              <p class="text-xs text-slate-500 mb-4">Please select category and furnish details (nature of business/profession, if retired which department and post held etc.)</p>
+
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+                <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition">
+                  <input type="radio" name="occupationType" value="Business" onchange="handleOccupationChange()" class="w-4 h-4 text-navy-900 focus:ring-navy-700">
+                  <span class="text-sm font-medium text-slate-700">(a) Business</span>
+                </label>
+                <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition">
+                  <input type="radio" name="occupationType" value="Profession" onchange="handleOccupationChange()" class="w-4 h-4 text-navy-900 focus:ring-navy-700">
+                  <span class="text-sm font-medium text-slate-700">(b) Profession</span>
+                </label>
+                <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition">
+                  <input type="radio" name="occupationType" value="Retired" onchange="handleOccupationChange()" class="w-4 h-4 text-navy-900 focus:ring-navy-700">
+                  <span class="text-sm font-medium text-slate-700">(c) Retired</span>
+                </label>
+                <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition">
+                  <input type="radio" name="occupationType" value="Housewife" onchange="handleOccupationChange()" class="w-4 h-4 text-navy-900 focus:ring-navy-700">
+                  <span class="text-sm font-medium text-slate-700">(d) Housewife</span>
+                </label>
+              </div>
+
+              <div>
+                <label for="occupationDetails" id="occupationDetailsLabel" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                  Occupation Particulars / Department & Post Held
+                </label>
+                <input type="text" id="occupationDetails" placeholder="Specify nature of business/profession, or if retired: department & post held"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none transition">
+              </div>
+            </div>
+
+            <!-- 5. Assistance / Service -->
+            <div>
+              <label for="partAAssistance" class="block text-sm font-bold text-navy-900 uppercase tracking-wider mb-1.5">
+                5. Assistance & Service to the Association
+              </label>
+              <p class="text-xs text-slate-500 mb-2">Please state in detail, what way you may be able to offer your assistance, service to the association</p>
+              <textarea id="partAAssistance" rows="3" placeholder="Describe how you can volunteer, coordinate, or support the Vedike's initiatives..."
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none transition"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- PART - B -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="bg-navy-800 px-6 py-4">
+            <h3 class="text-lg font-bold text-white tracking-wide flex flex-wrap items-center gap-2">
+              <span class="bg-saffron-500 text-navy-900 text-xs font-extrabold px-2.5 py-1 rounded-md">PART - B</span>
+              <span>Statistical & Resource Details</span>
+            </h3>
+            <p class="text-xs text-slate-300 mt-1">(Please tick the applicable col. and furnish the details — Following are required for statistics purpose, to be utilized at the appropriate juncture)</p>
+          </div>
+
+          <div class="p-6 space-y-6">
+            <!-- 1. Types of Accounts held with SGRB -->
+            <div class="border-b border-slate-100 pb-6">
+              <h4 class="text-sm font-bold text-navy-900 uppercase tracking-wider mb-3">1. Types of Accounts held with SGRB</h4>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <label class="flex items-center gap-3 p-3.5 rounded-xl border-2 border-slate-200 hover:border-navy-700 cursor-pointer transition bg-slate-50/50">
+                  <input type="checkbox" name="accountTypes" value="SB" class="w-5 h-5 rounded text-navy-900 focus:ring-navy-700">
+                  <div>
+                    <span class="block text-sm font-bold text-navy-900">SB</span>
+                    <span class="text-xs text-slate-500">Savings Bank Account</span>
+                  </div>
+                </label>
+
+                <label class="flex items-center gap-3 p-3.5 rounded-xl border-2 border-slate-200 hover:border-navy-700 cursor-pointer transition bg-slate-50/50">
+                  <input type="checkbox" name="accountTypes" value="FD" class="w-5 h-5 rounded text-navy-900 focus:ring-navy-700">
+                  <div>
+                    <span class="block text-sm font-bold text-navy-900">FD</span>
+                    <span class="text-xs text-slate-500">Fixed Deposit</span>
+                  </div>
+                </label>
+
+                <label class="flex items-center gap-3 p-3.5 rounded-xl border-2 border-slate-200 hover:border-navy-700 cursor-pointer transition bg-slate-50/50">
+                  <input type="checkbox" name="accountTypes" value="RD" class="w-5 h-5 rounded text-navy-900 focus:ring-navy-700">
+                  <div>
+                    <span class="block text-sm font-bold text-navy-900">RD</span>
+                    <span class="text-xs text-slate-500">Recurring Deposit</span>
+                  </div>
+                </label>
+
+                <label class="flex items-center gap-3 p-3.5 rounded-xl border-2 border-slate-200 hover:border-navy-700 cursor-pointer transition bg-slate-50/50">
+                  <input type="checkbox" name="accountTypes" value="Membership (Shares)" class="w-5 h-5 rounded text-navy-900 focus:ring-navy-700">
+                  <div>
+                    <span class="block text-sm font-bold text-navy-900">Membership (Shares)</span>
+                    <span class="text-xs text-slate-500">Shareholder / Member</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <!-- 1(b). Supporting Document Upload Provision -->
+            <div class="border-b border-slate-100 pb-6 space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h4 class="text-sm font-bold text-navy-900 uppercase tracking-wider">1(b). Upload Supporting Bank / Membership Documents</h4>
+                  <p class="text-xs text-slate-500 mt-0.5">Upload scanned copies or clear photos (PDF, JPG, PNG, WEBP) of your Passbook Personal Info Sheet, FDR, RD Passbook, or Share Certificate / Membership Card.</p>
+                </div>
+                <span class="text-[11px] font-semibold text-navy-700 bg-navy-50 border border-navy-200 px-2.5 py-1 rounded-lg w-fit">
+                  Multi-File &amp; Categorized Upload
+                </span>
+              </div>
+
+              <!-- Uploader Controls -->
+              <div class="bg-slate-50 border-2 border-dashed border-slate-300 hover:border-navy-700 rounded-2xl p-5 transition">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                  <div class="md:col-span-5">
+                    <label for="docCategorySelect" class="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                      Select Document Category
+                    </label>
+                    <select id="docCategorySelect" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:border-navy-700 outline-none">
+                      <option value="Passbook Personal Info Sheet">Passbook Personal Info Sheet</option>
+                      <option value="FDR (Fixed Deposit Receipt)">FDR (Fixed Deposit Receipt)</option>
+                      <option value="RD Passbook">RD Passbook</option>
+                      <option value="Share Certificate">Share Certificate</option>
+                      <option value="Membership Card">Membership Card</option>
+                    </select>
+                  </div>
+
+                  <div class="md:col-span-7">
+                    <label for="docFileInput" class="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                      Choose File(s) (PDF, JPG, JPEG, PNG, WEBP)
+                    </label>
+                    <label for="docFileInput" class="flex items-center justify-center gap-2.5 w-full rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-semibold px-4 py-2.5 text-sm cursor-pointer shadow-sm transition">
+                      <i data-lucide="upload-cloud" class="w-4 h-4 text-saffron-500"></i>
+                      <span>Select &amp; Attach Document(s)</span>
+                      <input type="file" id="docFileInput" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                        onchange="handleDocumentUpload(event)" class="hidden">
+                    </label>
+                  </div>
+                </div>
+
+                <!-- Live Uploaded Documents Preview List -->
+                <div id="uploaded-docs-preview" class="mt-4 hidden space-y-2.5">
+                  <div class="flex items-center justify-between text-xs font-bold text-slate-600 uppercase pt-2 border-t border-slate-200">
+                    <span>Attached Documents (<span id="uploaded-docs-count">0</span>)</span>
+                    <button type="button" onclick="clearPendingDocuments()" class="text-red-600 hover:text-red-800 font-semibold">Remove All</button>
+                  </div>
+                  <div id="uploaded-docs-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <!-- Dynamic file preview cards -->
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Occupation & Professional Expertise -->
+            <div class="border-b border-slate-100 pb-6 space-y-5">
+              <h4 class="text-sm font-bold text-navy-900 uppercase tracking-wider">2. Occupation & Professional Expertise</h4>
+
+              <!-- 2(a) If in business -->
+              <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-4">
+                <h5 class="text-sm font-bold text-slate-800">2(a) If in Business</h5>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label for="businessNature" class="block text-xs font-semibold text-slate-700 mb-1">(1) Nature of business</label>
+                    <input type="text" id="businessNature" placeholder="e.g., Manufacturing, Retail, Trading, IT Services"
+                      class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm focus:border-navy-700 outline-none">
+                  </div>
+                  <div>
+                    <label for="businessAssist" class="block text-xs font-semibold text-slate-700 mb-1">(2) How you can assist the association</label>
+                    <input type="text" id="businessAssist" placeholder="e.g., Printing, Logistics, Sponsorship, Outreach"
+                      class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm focus:border-navy-700 outline-none">
+                  </div>
+                </div>
+              </div>
+
+              <!-- 2(b) If in profession -->
+              <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-4">
+                <h5 class="text-sm font-bold text-slate-800">2(b) If in Profession, are you a:</h5>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  <label class="flex items-center gap-2 p-2.5 bg-white rounded-lg border border-slate-200 cursor-pointer hover:bg-navy-50">
+                    <input type="checkbox" name="professionSpec" value="Lawyer" class="w-4 h-4 rounded text-navy-900">
+                    <span class="text-xs font-medium text-slate-700">(1) Lawyer</span>
+                  </label>
+                  <label class="flex items-center gap-2 p-2.5 bg-white rounded-lg border border-slate-200 cursor-pointer hover:bg-navy-50">
+                    <input type="checkbox" name="professionSpec" value="Chartered Accountant" class="w-4 h-4 rounded text-navy-900">
+                    <span class="text-xs font-medium text-slate-700">(2) Chartered Accountant</span>
+                  </label>
+                  <label class="flex items-center gap-2 p-2.5 bg-white rounded-lg border border-slate-200 cursor-pointer hover:bg-navy-50">
+                    <input type="checkbox" name="professionSpec" value="Insolvency Resolution Professional" class="w-4 h-4 rounded text-navy-900">
+                    <span class="text-xs font-medium text-slate-700">(3) Insolvency Resolution Prof.</span>
+                  </label>
+                  <label class="flex items-center gap-2 p-2.5 bg-white rounded-lg border border-slate-200 cursor-pointer hover:bg-navy-50">
+                    <input type="checkbox" name="professionSpec" value="Banker" class="w-4 h-4 rounded text-navy-900">
+                    <span class="text-xs font-medium text-slate-700">(4) Banker</span>
+                  </label>
+                  <label class="flex items-center gap-2 p-2.5 bg-white rounded-lg border border-slate-200 cursor-pointer hover:bg-navy-50">
+                    <input type="checkbox" name="professionSpec" value="Technical Professional" class="w-4 h-4 rounded text-navy-900">
+                    <span class="text-xs font-medium text-slate-700">(5) Technical Professional</span>
+                  </label>
+                  <label class="flex items-center gap-2 p-2.5 bg-white rounded-lg border border-slate-200 cursor-pointer hover:bg-navy-50">
+                    <input type="checkbox" name="professionSpec" value="Retired Police Officer" class="w-4 h-4 rounded text-navy-900">
+                    <span class="text-xs font-medium text-slate-700">(6) Retired Police Officer</span>
+                  </label>
+                  <label class="flex items-center gap-2 p-2.5 bg-white rounded-lg border border-slate-200 cursor-pointer hover:bg-navy-50">
+                    <input type="checkbox" name="professionSpec" value="Retired Judicial Official" class="w-4 h-4 rounded text-navy-900">
+                    <span class="text-xs font-medium text-slate-700">(7) Retired Judicial Official</span>
+                  </label>
+                  <label class="flex items-center gap-2 p-2.5 bg-white rounded-lg border border-slate-200 cursor-pointer hover:bg-navy-50">
+                    <input type="checkbox" id="profOthersCheck" name="professionSpec" value="Others" onchange="toggleOtherProfInput()" class="w-4 h-4 rounded text-navy-900">
+                    <span class="text-xs font-medium text-slate-700">(8) Others (Please specify)</span>
+                  </label>
+                </div>
+
+                <div id="otherProfContainer" class="hidden">
+                  <label for="professionOtherText" class="block text-xs font-semibold text-slate-700 mb-1">Specify Other Profession</label>
+                  <input type="text" id="professionOtherText" placeholder="Enter your specific profession"
+                    class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm focus:border-navy-700 outline-none">
+                </div>
+
+                <div>
+                  <label for="professionExperienceAssist" class="block text-xs font-semibold text-slate-700 mb-1">
+                    Please state in details, how you can assist, serve the association from your experience
+                  </label>
+                  <textarea id="professionExperienceAssist" rows="2" placeholder="Detail your domain expertise (legal drafting, audit verification, banking regulations, etc.)..."
+                    class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm focus:border-navy-700 outline-none"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Infrastructure -->
+            <div>
+              <h4 class="text-sm font-bold text-navy-900 uppercase tracking-wider mb-3">3. Infrastructure Support</h4>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- 3(a)(i) -->
+                <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
+                  <span class="block text-sm font-semibold text-slate-800 mb-2">3(a)(i) Space for Running the Office</span>
+                  <div class="flex gap-4">
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                      <input type="radio" name="infraOffice" value="Yes" class="w-4 h-4 text-navy-900">
+                      <span class="text-sm font-medium">Yes</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                      <input type="radio" name="infraOffice" value="No" checked class="w-4 h-4 text-navy-900">
+                      <span class="text-sm font-medium">No</span>
+                    </label>
+                  </div>
+                </div>
+
+                <!-- 3(a)(ii) -->
+                <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
+                  <span class="block text-sm font-semibold text-slate-800 mb-2">3(a)(ii) Space for Conducting Meetings</span>
+                  <div class="flex gap-4">
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                      <input type="radio" name="infraMeeting" value="Yes" class="w-4 h-4 text-navy-900">
+                      <span class="text-sm font-medium">Yes</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                      <input type="radio" name="infraMeeting" value="No" checked class="w-4 h-4 text-navy-900">
+                      <span class="text-sm font-medium">No</span>
+                    </label>
+                  </div>
+                </div>
+
+                <!-- 3(b) Vehicle -->
+                <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
+                  <span class="block text-sm font-semibold text-slate-800 mb-2">3(b) Vehicle Support</span>
+                  <div class="flex items-center gap-4 mb-2">
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                      <input type="radio" name="infraVehicle" value="Yes" onchange="toggleVehicleDetails(true)" class="w-4 h-4 text-navy-900">
+                      <span class="text-sm font-medium">Yes</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                      <input type="radio" name="infraVehicle" value="No" checked onchange="toggleVehicleDetails(false)" class="w-4 h-4 text-navy-900">
+                      <span class="text-sm font-medium">No</span>
+                    </label>
+                  </div>
+                  <input type="text" id="vehicleDetails" disabled placeholder="Vehicle type / availability details"
+                    class="w-full rounded-lg border border-slate-300 bg-white disabled:bg-slate-100 px-2.5 py-1.5 text-xs focus:border-navy-700 outline-none">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- DECLARATION & SIGNATURE -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="bg-slate-800 px-6 py-4">
+            <h3 class="text-lg font-bold text-white tracking-wide flex items-center gap-2">
+              <i data-lucide="pen-tool" class="w-5 h-5 text-saffron-500"></i>
+              <span>DECLARATION & APPLICANT SIGNATURE</span>
+            </h3>
+          </div>
+
+          <div class="p-6 space-y-6">
+            <div class="bg-amber-50/70 border-l-4 border-saffron-500 p-4 rounded-r-xl text-sm text-slate-800 leading-relaxed">
+              <p class="font-semibold text-navy-900 mb-1">DECLARATION:</p>
+              <p>
+                "I/We hereby confirm that above-mentioned information is true and correct to the best of my knowledge and belief and I understand and agree that the payment under consideration is contribution for <strong>Life Membership</strong> or <strong>One year ordinary Membership</strong> and is non-refundable."
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div>
+                <label for="membershipType" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                  Membership Type <span class="text-red-600">*</span>
+                </label>
+                <select id="membershipType" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:border-navy-700 outline-none">
+                  <option value="Life Membership">Life Membership</option>
+                  <option value="One Year Ordinary Membership">One Year Ordinary Membership</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="declPlace" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                  Place <span class="text-red-600">*</span>
+                </label>
+                <input type="text" id="declPlace" required value="Bangalore"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-navy-700 outline-none">
+              </div>
+
+              <div>
+                <label for="declDate" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                  Date <span class="text-red-600">*</span>
+                </label>
+                <input type="date" id="declDate" required
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-navy-700 outline-none">
+              </div>
+
+              <div>
+                <label for="signatureName" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                  Name of the Applicant <span class="text-red-600">*</span>
+                </label>
+                <input type="text" id="signatureName" required placeholder="Type full name of applicant"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium text-navy-900 focus:border-navy-700 outline-none">
+              </div>
+            </div>
+
+            <!-- Signature Provision: Draw on Pad OR Upload Scanned Signature -->
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h4 class="text-sm font-bold text-navy-900 uppercase tracking-wider">Signature of the Applicant <span class="text-red-600">*</span></h4>
+                  <p class="text-xs text-slate-500 mt-0.5">Sign directly using mouse/touch below OR upload an image of your scanned signature.</p>
+                </div>
+                <div class="inline-flex rounded-xl bg-slate-200/80 p-1 w-fit">
+                  <button type="button" id="sig-mode-draw-btn" onclick="switchSignatureMode('draw')"
+                    class="px-3 py-1.5 rounded-lg text-xs font-bold bg-navy-900 text-white shadow-xs transition">
+                    Draw Signature
+                  </button>
+                  <button type="button" id="sig-mode-upload-btn" onclick="switchSignatureMode('upload')"
+                    class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:text-navy-900 transition">
+                    Upload Scanned Signature
+                  </button>
+                </div>
+              </div>
+
+              <!-- Mode A: Interactive Drawing Canvas -->
+              <div id="sig-draw-panel" class="space-y-2">
+                <div class="relative bg-white border-2 border-dashed border-slate-300 rounded-xl overflow-hidden">
+                  <canvas id="signatureCanvas" class="w-full h-36 block cursor-crosshair touch-none"></canvas>
+                  <span id="sigCanvasPlaceholder" class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-400 select-none">
+                    Sign here with mouse or finger / stylus
+                  </span>
+                </div>
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-slate-500">Captured automatically as high-resolution PNG</span>
+                  <button type="button" onclick="clearSignatureCanvas()" class="inline-flex items-center gap-1 text-red-600 hover:text-red-800 font-semibold">
+                    <i data-lucide="eraser" class="w-3.5 h-3.5"></i>
+                    <span>Clear Signature Pad</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Mode B: Upload Scanned Signature Image -->
+              <div id="sig-upload-panel" class="hidden space-y-3">
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                  <label for="scannedSigInput" class="inline-flex items-center justify-center gap-2 bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer transition w-fit">
+                    <i data-lucide="image-plus" class="w-4 h-4 text-saffron-500"></i>
+                    <span>Choose Scanned Signature (PNG, JPG, WEBP)</span>
+                    <input type="file" id="scannedSigInput" accept="image/png,image/jpeg,image/jpg,image/webp,.png,.jpg,.jpeg,.webp"
+                      onchange="handleScannedSignatureUpload(event)" class="hidden">
+                  </label>
+                  <span id="scannedSigFileName" class="text-xs text-slate-500">No file selected</span>
+                </div>
+
+                <div id="scannedSigPreviewBox" class="hidden bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-3">
+                    <img id="scannedSigPreviewImg" src="" alt="Scanned Signature Preview" class="h-16 max-w-[220px] object-contain border border-slate-200 rounded-lg bg-slate-50 p-1">
+                    <span class="text-xs font-semibold text-emerald-700">Scanned signature ready</span>
+                  </div>
+                  <button type="button" onclick="clearScannedSignature()" class="text-xs text-red-600 hover:text-red-800 font-semibold">Remove</button>
+                </div>
+              </div>
+            </div>
+
+            <label class="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+              <input type="checkbox" id="declarationConsent" required class="w-5 h-5 mt-0.5 rounded text-navy-900 focus:ring-navy-700">
+              <span class="text-sm text-slate-700">
+                I agree to the Declaration above and confirm that my drawn or uploaded signature represents my valid authorization for this application.
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- FOR OFFICE USE ONLY (Collapsible) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
+          <button type="button" onclick="toggleOfficeSection()" class="w-full px-6 py-4 bg-slate-100 hover:bg-slate-200/70 flex items-center justify-between text-left transition">
+            <div class="flex items-center gap-2">
+              <i data-lucide="lock" class="w-4 h-4 text-slate-600"></i>
+              <span class="text-sm font-bold uppercase tracking-wider text-slate-700">---- For Office Use Only ----</span>
+              <span class="text-xs text-slate-500 font-normal">(Optional during initial submission)</span>
+            </div>
+            <i id="office-chevron" data-lucide="chevron-down" class="w-5 h-5 text-slate-600 transition-transform"></i>
+          </button>
+
+          <div id="office-use-body" class="hidden p-6 border-t border-slate-200 bg-slate-50/50">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div>
+                <label for="officeReceiptNo" class="block text-xs font-bold text-slate-600 uppercase mb-1">Fee Paid Receipt No.</label>
+                <input type="text" id="officeReceiptNo" placeholder="e.g., REC-2026-041"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-navy-700 outline-none">
+              </div>
+              <div>
+                <label for="officeAmount" class="block text-xs font-bold text-slate-600 uppercase mb-1">Amount (₹)</label>
+                <input type="number" id="officeAmount" placeholder="e.g., 1000"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-navy-700 outline-none">
+              </div>
+              <div>
+                <label for="officeMembershipNo" class="block text-xs font-bold text-slate-600 uppercase mb-1">Membership No.</label>
+                <input type="text" id="officeMembershipNo" placeholder="e.g., SGRBV-1042"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-navy-700 outline-none">
+              </div>
+              <div>
+                <label for="officeStatus" class="block text-xs font-bold text-slate-600 uppercase mb-1">Status</label>
+                <select id="officeStatus" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-navy-700 outline-none">
+                  <option value="Pending">Pending</option>
+                  <option value="Approved">Approved</option>
+                  <option value="Active">Active</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Submit Action Bar -->
+        <div class="flex flex-col sm:flex-row items-center justify-end gap-4 pt-2">
+          <button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-navy-900 hover:bg-navy-800 text-white font-bold px-8 py-3.5 rounded-xl shadow-md hover:shadow-lg transition text-base">
+            <i data-lucide="check-circle-2" class="w-5 h-5 text-saffron-500"></i>
+            <span>Submit &amp; Save to Registry</span>
+          </button>
+        </div>
+
+      </form>
+    </section>
+
+    <!-- ==================== VIEW 2: ADMIN DATABASE & EXCEL EXPORT ==================== -->
+    <section id="view-admin" class="hidden space-y-6">
+
+      <!-- Admin Login Gate (Shown when not authenticated) -->
+      <div id="admin-login-gate" class="max-w-md mx-auto bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden my-6">
+        <div class="bg-navy-900 text-white px-6 py-5 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-navy-800 border border-navy-700 flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="shield-alert" class="w-6 h-6 text-saffron-500"></i>
+          </div>
+          <h2 class="text-xl font-bold">Restricted Admin Access</h2>
+          <p class="text-xs text-slate-300 mt-1">Depositor registry and Excel exports are restricted to authorized Vedike office bearers.</p>
+        </div>
+
+        <form id="admin-login-form" onsubmit="handleAdminLogin(event)" class="p-6 space-y-4">
+          <div>
+            <label for="adminUsername" class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Admin User ID</label>
+            <input type="text" id="adminUsername" required autocomplete="username" placeholder="Enter Admin ID"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none">
+          </div>
+
+          <div>
+            <label for="adminPassword" class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Admin Password</label>
+            <input type="password" id="adminPassword" required autocomplete="current-password" placeholder="Enter Admin Password"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none">
+          </div>
+
+          <p id="admin-login-error" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+            Invalid Admin credentials. Please try again.
+          </p>
+
+          <button type="submit" class="w-full inline-flex items-center justify-center gap-2 bg-navy-900 hover:bg-navy-800 text-white font-bold py-3 rounded-xl shadow-sm transition text-sm">
+            <i data-lucide="key-round" class="w-4 h-4 text-saffron-500"></i>
+            <span>Unlock Admin Database</span>
+          </button>
+
+          <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 bg-slate-50 p-3 rounded-xl">
+            <p class="font-semibold text-slate-700">Default Office Credentials:</p>
+            <p>User ID: <code class="font-mono text-navy-900 font-bold">vedike_admin</code> | Password: <code class="font-mono text-navy-900 font-bold">SGRB@2026</code></p>
+          </div>
+        </form>
+      </div>
+
+      <!-- Protected Admin Content (Shown only after valid login) -->
+      <div id="admin-protected-content" class="hidden space-y-6">
+
+        <!-- Top Action & Export Toolbar -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-2xl font-bold text-navy-900">Depositor Registry &amp; Excel Export</h2>
+              <p class="text-sm text-slate-600 mt-1">Manage local device applications, update Office Use fields inline, and download the complete multi-column Excel (.xlsx) workbook.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <button type="button" onclick="exportToExcel()" class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl shadow-sm transition text-sm">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                <span>Download Excel (.xlsx)</span>
+              </button>
+
+              <button type="button" onclick="exportToCSV()" class="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-900 text-white font-semibold px-4 py-2.5 rounded-xl shadow-sm transition text-sm">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span>Export CSV</span>
+              </button>
+
+              <button type="button" onclick="toggleGuideModal(true)" class="inline-flex items-center gap-2 bg-navy-50 hover:bg-navy-100 text-navy-900 border border-navy-200 font-semibold px-4 py-2.5 rounded-xl transition text-sm">
+                <i data-lucide="cloud-cog" class="w-4 h-4 text-navy-700"></i>
+                <span>Live Sheet Webhook Settings</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Stats Strip -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-5 border-t border-slate-100">
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <span class="text-xs font-semibold text-slate-500 uppercase">Local Records</span>
+              <p id="stat-total" class="text-2xl font-extrabold text-navy-900 mt-0.5">0</p>
+            </div>
+            <div class="bg-amber-50 p-3.5 rounded-xl border border-amber-200">
+              <span class="text-xs font-semibold text-amber-800 uppercase">Senior Citizens (&gt;65)</span>
+              <p id="stat-seniors" class="text-2xl font-extrabold text-amber-700 mt-0.5">0</p>
+            </div>
+            <div class="bg-blue-50 p-3.5 rounded-xl border border-blue-200">
+              <span class="text-xs font-semibold text-blue-800 uppercase">Professionals / Legal</span>
+              <p id="stat-profs" class="text-2xl font-extrabold text-blue-700 mt-0.5">0</p>
+            </div>
+            <div class="bg-emerald-50 p-3.5 rounded-xl border border-emerald-200">
+              <span class="text-xs font-semibold text-emerald-800 uppercase">Active / Approved</span>
+              <p id="stat-active" class="text-2xl font-extrabold text-emerald-700 mt-0.5">0</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Search & Filter Bar -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div class="lg:col-span-2 relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+              <input type="text" id="filterSearch" oninput="renderRecordsTable()" placeholder="Search by Name, Mobile, Receipt No..."
+                class="w-full pl-10 pr-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:border-navy-700 outline-none">
+            </div>
+
+            <div>
+              <select id="filterAccount" onchange="renderRecordsTable()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:border-navy-700 outline-none">
+                <option value="">All Account Types</option>
+                <option value="SB">SB (Savings Bank)</option>
+                <option value="FD">FD (Fixed Deposit)</option>
+                <option value="RD">RD (Recurring Deposit)</option>
+                <option value="Membership (Shares)">Membership (Shares)</option>
+              </select>
+            </div>
+
+            <div>
+              <select id="filterProfession" onchange="renderRecordsTable()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:border-navy-700 outline-none">
+                <option value="">All Occupations / Prof.</option>
+                <option value="Lawyer">Lawyer</option>
+                <option value="Chartered Accountant">Chartered Accountant</option>
+                <option value="Banker">Banker</option>
+                <option value="Technical Professional">Technical Professional</option>
+                <option value="Retired">Retired</option>
+                <option value="Business">Business</option>
+              </select>
+            </div>
+
+            <div>
+              <select id="filterStatus" onchange="renderRecordsTable()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:border-navy-700 outline-none">
+                <option value="">All Office Statuses</option>
+                <option value="Pending">Pending</option>
+                <option value="Approved">Approved</option>
+                <option value="Active">Active</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 mt-3 pt-3 border-t border-slate-100 text-xs">
+            <span class="text-slate-500">Tip: All online submissions automatically sync to your connected Google Sheet. Local browser records can also be edited below.</span>
+            <div class="flex items-center gap-3">
+              <button type="button" onclick="clearSampleRecords()" class="text-amber-700 hover:text-amber-900 font-semibold underline">Clear Sample Records Only</button>
+              <button type="button" onclick="switchTab('form')" class="text-navy-700 hover:text-navy-900 font-semibold">+ Add New Member</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Data Table Container -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-navy-900 text-white text-xs uppercase tracking-wider">
+                  <th class="py-3.5 px-4 font-semibold">Depositor &amp; Father's Name</th>
+                  <th class="py-3.5 px-4 font-semibold">Contact &amp; Age/Status</th>
+                  <th class="py-3.5 px-4 font-semibold">SGRB Accounts &amp; Docs</th>
+                  <th class="py-3.5 px-4 font-semibold">Occupation &amp; Expertise</th>
+                  <th class="py-3.5 px-4 font-semibold bg-navy-800">Receipt No.</th>
+                  <th class="py-3.5 px-4 font-semibold bg-navy-800">Amount (₹)</th>
+                  <th class="py-3.5 px-4 font-semibold bg-navy-800">Membership No.</th>
+                  <th class="py-3.5 px-4 font-semibold bg-navy-800">Status</th>
+                  <th class="py-3.5 px-4 font-semibold text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="records-tbody" class="divide-y divide-slate-200 text-sm">
+                <!-- Rows dynamically populated -->
+              </tbody>
+            </table>
+          </div>
+          <div id="empty-state" class="hidden p-12 text-center">
+            <i data-lucide="folder-open" class="w-12 h-12 text-slate-300 mx-auto mb-3"></i>
+            <h3 class="text-base font-bold text-slate-700">No Matching Depositor Records Found</h3>
+            <p class="text-sm text-slate-500 mt-1">Adjust your search filters or submit a new application form.</p>
+          </div>
+        </div>
+
+      </div> <!-- End Protected Admin Content -->
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-5 mt-12">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p>© Sri Guru Raghavendra Sahakara Bank Sherudaarara Matthu Tevanidaarara Hitarakshana Vedike (Reg: DRB4/SOR/157/2021-22)</p>
+      <p>Yeshwanthapura, Bangalore 560022</p>
+    </div>
+  </footer>
+
+  <!-- ==================== MODAL: RECORD DETAILS VIEWER ==================== -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+      <div class="bg-navy-900 text-white px-6 py-4 flex items-center justify-between sticky top-0">
+        <h3 class="font-bold text-lg">Full Depositor Application Summary</h3>
+        <button type="button" onclick="closeDetailModal()" class="text-slate-300 hover:text-white p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="detail-modal-content" class="p-6 space-y-4 text-sm"></div>
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button type="button" onclick="closeDetailModal()" class="bg-navy-900 text-white font-semibold px-5 py-2 rounded-xl text-sm">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: LIVE GOOGLE SHEETS / EXCEL ONLINE WEBHOOK GUIDE ==================== -->
+  <div id="guide-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+      <div class="bg-navy-900 text-white px-6 py-4 flex items-center justify-between sticky top-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="cloud-cog" class="w-5 h-5 text-saffron-500"></i>
+          <h3 class="font-bold text-lg">Live Cloud Spreadsheet Backend Configuration</h3>
+        </div>
+        <button type="button" onclick="toggleGuideModal(false)" class="text-slate-300 hover:text-white p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4 text-sm text-slate-700 leading-relaxed">
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-xs text-emerald-900">
+          <strong>Live Google Sheet Webhook Connected:</strong> Every submission from any device automatically posts directly to your configured Google Apps Script endpoint.
+        </div>
+
+        <ol class="list-decimal pl-5 space-y-2.5">
+          <li>Open your connected <strong>Google Sheet</strong> in Google Drive to view all live online submissions in real time.</li>
+          <li>To download an Excel file anytime from Google Sheets, click <strong>File → Download → Microsoft Excel (.xlsx)</strong>.</li>
+          <li>Reference Apps Script code running on your sheet:</li>
+        </ol>
+
+        <div class="relative bg-slate-900 text-slate-100 rounded-xl p-4 font-mono text-xs overflow-x-auto">
+          <button type="button" onclick="copyAppsScript()" class="absolute top-3 right-3 bg-slate-700 hover:bg-slate-600 text-white px-2.5 py-1 rounded-lg text-xs font-sans">
+            Copy Script
+          </button>
+<pre id="apps-script-code">function doGet(e) {
+  return ContentService.createTextOutput("SUCCESS: SGRB Vedike Google Sheet Webhook is LIVE and Ready!");
+}
+
+function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var data = JSON.parse(e.postData.contents);
+  
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow([
+      "Submitted At", "Depositor Name", "Father Name", "DOB", "Age",
+      "Status Category", "Postal Address", "Landline", "Mobile", "Email",
+      "Part A - 4. Occupation Category", "Part A - 4. Occupation / Dept & Post Details", "Part A - 5. Assistance / Service to Association",
+      "Part B - 1. SGRB Account Types", "Part B - 1(b) Uploaded Document Categories", "Part B - 1(b) Uploaded File Names",
+      "Part B - 2(a)(1) Nature of Business", "Part B - 2(a)(2) Business Assistance",
+      "Part B - 2(b) Professional Specialization", "Part B - 2(b) Professional Experience Assistance",
+      "Part B - 3(a)(i) Space for Running Office", "Part B - 3(a)(ii) Space for Conducting Meetings", "Part B - 3(b) Vehicle Support",
+      "Declaration - Membership Type", "Declaration - Place", "Declaration - Date", "Applicant Digital Signature",
+      "Office Use - Fee Paid Receipt No.", "Office Use - Amount (INR)", "Office Use - Membership No.", "Office Use - Status"
+    ]);
+  }
+  
+  sheet.appendRow([
+    data.submittedAt, data.depositorName, data.fatherName, data.dob, data.age,
+    data.statusCategory, data.postalAddress, data.landline, data.mobile, data.email,
+    data.occupationType, data.occupationDetails, data.partAAssistance,
+    data.accountTypes, data.uploadedDocTypes, data.uploadedDocNames,
+    data.businessNature, data.businessAssist,
+    data.professionSpec, data.professionExperienceAssist,
+    data.infraOffice, data.infraMeeting, data.infraVehicleFull,
+    data.membershipType, data.declPlace, data.declDate, data.signatureName,
+    data.officeReceiptNo, data.officeAmount, data.officeMembershipNo, data.officeStatus
+  ]);
+  
+  return ContentService.createTextOutput(JSON.stringify({status: "success"}))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+        </div>
+
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3.5 text-xs text-blue-900">
+          <strong>Active Webhook Endpoint URL:</strong>
+          <div class="flex flex-col sm:flex-row gap-2 mt-2">
+            <input type="url" id="webhookUrlInput" placeholder="https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec"
+              class="flex-1 rounded-lg border border-blue-300 bg-white px-3 py-1.5 text-xs text-slate-800 outline-none">
+            <button type="button" onclick="saveWebhookUrl()" class="bg-navy-900 text-white font-semibold px-3.5 py-1.5 rounded-lg">Save URL</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button type="button" onclick="toggleGuideModal(false)" class="bg-navy-900 text-white font-semibold px-5 py-2 rounded-xl text-sm">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Logic -->
+  <script>
+    const STORAGE_KEY = 'sgrb_vedike_depositors_v1';
+    const WEBHOOK_KEY = 'sgrb_vedike_webhook_url';
+    const DEFAULT_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbw4DfLJe3vQ7YAoVVi28MOQHHfqt0GkUooq5Tic-LrJdMOTEy2BNz_7hJL0GzzyhfD-kA/exec';
+    const ADMIN_AUTH_KEY = 'sgrb_vedike_admin_session_v1';
+
+    function computeCredentialDigest(user, pass) {
+      const raw = `${user.trim()}::${pass}::SGRB_VEDIKE_SALT_2026`;
+      let hash = 2166136261;
+      for (let i = 0; i < raw.length; i++) {
+        hash ^= raw.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      return (hash >>> 0).toString(16);
+    }
+
+    const EXPECTED_ADMIN_DIGEST = computeCredentialDigest('vedike_admin', 'SGRB@2026');
+    let isAdminAuthenticated = false;
+
+    function isAdminSessionActive() {
+      if (isAdminAuthenticated) return true;
+      try {
+        const stored = sessionStorage.getItem(ADMIN_AUTH_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (parsed && parsed.digest === EXPECTED_ADMIN_DIGEST && parsed.user === 'vedike_admin') {
+            isAdminAuthenticated = true;
+            return true;
+          }
+        }
+      } catch (e) {
+        console.warn('Session check failed:', e);
+      }
+      return false;
+    }
+
+    function syncAdminGateUI() {
+      const authed = isAdminSessionActive();
+      const gate = document.getElementById('admin-login-gate');
+      const protectedContent = document.getElementById('admin-protected-content');
+      const sessionBadge = document.getElementById('admin-session-badge');
+      const activeUserEl = document.getElementById('admin-active-user');
+      const countBadge = document.getElementById('member-count-badge');
+      const lockIcon = document.getElementById('admin-lock-icon');
+
+      if (authed) {
+        gate.classList.add('hidden');
+        protectedContent.classList.remove('hidden');
+        sessionBadge.classList.remove('hidden');
+        sessionBadge.classList.add('inline-flex');
+        activeUserEl.textContent = 'Admin: vedike_admin';
+        countBadge.classList.remove('hidden');
+        if (lockIcon) {
+          lockIcon.setAttribute('data-lucide', 'unlock');
+          lockIcon.classList.remove('text-amber-600');
+          lockIcon.classList.add('text-emerald-600');
+        }
+      } else {
+        gate.classList.remove('hidden');
+        protectedContent.classList.add('hidden');
+        sessionBadge.classList.add('hidden');
+        sessionBadge.classList.remove('inline-flex');
+        countBadge.classList.add('hidden');
+        if (lockIcon) {
+          lockIcon.setAttribute('data-lucide', 'lock');
+          lockIcon.classList.remove('text-emerald-600');
+          lockIcon.classList.add('text-amber-600');
+        }
+      }
+      lucide.createIcons();
+    }
+
+    function handleAdminLogin(e) {
+      e.preventDefault();
+      const userInput = document.getElementById('adminUsername').value.trim();
+      const passInput = document.getElementById('adminPassword').value;
+      const errorEl = document.getElementById('admin-login-error');
+
+      const candidateDigest = computeCredentialDigest(userInput, passInput);
+      if (userInput === 'vedike_admin' && candidateDigest === EXPECTED_ADMIN_DIGEST) {
+        isAdminAuthenticated = true;
+        try {
+          sessionStorage.setItem(ADMIN_AUTH_KEY, JSON.stringify({
+            user: userInput,
+            digest: candidateDigest
+          }));
+        } catch (err) {
+          console.warn('Could not persist admin session:', err);
+        }
+        errorEl.classList.add('hidden');
+        document.getElementById('admin-login-form').reset();
+        syncAdminGateUI();
+        updateBadgeAndStats();
+        renderRecordsTable();
+        showToast('Admin authenticated. Access granted to Depositor Registry & Excel Export.');
+      } else {
+        errorEl.classList.remove('hidden');
+        showToast('Invalid Admin User ID or Password.', 'error');
+      }
+    }
+
+    function logoutAdmin() {
+      isAdminAuthenticated = false;
+      try {
+        sessionStorage.removeItem(ADMIN_AUTH_KEY);
+      } catch (err) {
+        console.warn('Could not clear admin session:', err);
+      }
+      syncAdminGateUI();
+      showToast('Logged out of Admin session.', 'info');
+    }
+
+    // Realistic Sample Pre-loaded Records (clearly tagged with isSample: true)
+    const SAMPLE_RECORDS = [
+      {
+        id: 'SAMPLE-101',
+        isSample: true,
+        submittedAt: '2026-11-18 10:30 AM',
+        depositorName: 'Raghavendra Rao K.',
+        fatherName: 'Krishnamurthy Rao',
+        dob: '1956-04-12',
+        age: 70,
+        statusCategory: 'Married, Senior Citizen (above 65 years)',
+        postalAddress: '#42, 3rd Main, Mathikere Extension, Bangalore 560054',
+        landline: '080-23601122',
+        mobile: '9845011223',
+        email: 'raghavendra.k56@example.com',
+        occupationType: 'Retired',
+        occupationDetails: 'Retired Chief Manager, Canara Bank (Inspection & Audit Dept.)',
+        partAAssistance: 'Can verify bank ledger statements, deposit receipts, and guide senior citizens during meetings.',
+        accountTypes: 'SB, FD, Membership (Shares)',
+        documents: [
+          {
+            id: 'DOC-SAMPLE-1',
+            docType: 'Passbook Personal Info Sheet',
+            fileName: 'Raghavendra_SB_Passbook_Front.pdf',
+            mimeType: 'application/pdf',
+            sizeLabel: '245 KB',
+            dataUrl: null
+          },
+          {
+            id: 'DOC-SAMPLE-2',
+            docType: 'Share Certificate',
+            fileName: 'SGRB_Share_Cert_1042.pdf',
+            mimeType: 'application/pdf',
+            sizeLabel: '180 KB',
+            dataUrl: null
+          }
+        ],
+        businessNature: '',
+        businessAssist: '',
+        professionSpec: 'Banker',
+        professionExperienceAssist: '36 years of banking operations & cooperative credit audit experience.',
+        infraOffice: 'No',
+        infraMeeting: 'Yes',
+        infraVehicle: 'No',
+        vehicleDetails: '',
+        membershipType: 'Life Membership',
+        declPlace: 'Bangalore',
+        declDate: '2026-11-18',
+        signatureName: 'Raghavendra Rao K.',
+        signatureMode: 'Typed Name',
+        signatureDataUrl: null,
+        signatureFileName: '',
+        officeReceiptNo: 'REC-2026-001',
+        officeAmount: '1000',
+        officeMembershipNo: 'SGRBV-LM-001',
+        officeStatus: 'Active'
+      },
+      {
+        id: 'SAMPLE-102',
+        isSample: true,
+        submittedAt: '2026-11-24 03:15 PM',
+        depositorName: 'Adv. Meenakshi Sundaram',
+        fatherName: 'Sundaram Iyer',
+        dob: '1978-09-22',
+        age: 48,
+        statusCategory: 'Married',
+        postalAddress: '14/2, Temple Street, Malleswaram, Bangalore 560003',
+        landline: '',
+        mobile: '9900144556',
+        email: 'meenakshi.legal@example.com',
+        occupationType: 'Profession',
+        occupationDetails: 'Practicing Advocate, High Court of Karnataka (Civil & Cooperative Law)',
+        partAAssistance: 'Drafting representations, affidavits, and assisting the legal committee.',
+        accountTypes: 'FD, RD, Membership (Shares)',
+        documents: [
+          {
+            id: 'DOC-SAMPLE-3',
+            docType: 'FDR (Fixed Deposit Receipt)',
+            fileName: 'Meenakshi_FDR_Receipt.pdf',
+            mimeType: 'application/pdf',
+            sizeLabel: '310 KB',
+            dataUrl: null
+          }
+        ],
+        businessNature: '',
+        businessAssist: '',
+        professionSpec: 'Lawyer',
+        professionExperienceAssist: 'High Court litigation, writ petitions, and depositor protection statutes.',
+        infraOffice: 'Yes',
+        infraMeeting: 'No',
+        infraVehicle: 'Yes',
+        vehicleDetails: 'Sedan available for court & official delegation visits',
+        membershipType: 'Life Membership',
+        declPlace: 'Bangalore',
+        declDate: '2026-11-24',
+        signatureName: 'Meenakshi Sundaram',
+        signatureMode: 'Typed Name',
+        signatureDataUrl: null,
+        signatureFileName: '',
+        officeReceiptNo: 'REC-2026-014',
+        officeAmount: '1000',
+        officeMembershipNo: 'SGRBV-LM-014',
+        officeStatus: 'Approved'
+      },
+      {
+        id: 'SAMPLE-103',
+        isSample: true,
+        submittedAt: '2026-12-02 11:45 AM',
+        depositorName: 'Suresh Babu N.',
+        fatherName: 'Narayanaswamy N.',
+        dob: '1968-02-10',
+        age: 58,
+        statusCategory: 'Married',
+        postalAddress: 'No. 88, 2nd Cross, Yeshwanthapura, Bangalore 560022',
+        landline: '080-23378899',
+        mobile: '9448077889',
+        email: 'sureshbabu.traders@example.com',
+        occupationType: 'Business',
+        occupationDetails: 'Proprietor, Sri Venkateshwara Electricals & Hardware',
+        partAAssistance: 'Local coordination in Yeshwanthapura, printing circulars, and mobilizing depositors.',
+        accountTypes: 'SB, FD, RD, Membership (Shares)',
+        documents: [],
+        businessNature: 'Wholesale Electrical & Industrial Supplies',
+        businessAssist: 'Can arrange sound system, chairs, and refreshments for general body meetings.',
+        professionSpec: '',
+        professionExperienceAssist: '',
+        infraOffice: 'No',
+        infraMeeting: 'Yes',
+        infraVehicle: 'Yes',
+        vehicleDetails: 'SUV available within Bangalore city',
+        membershipType: 'One Year Ordinary Membership',
+        declPlace: 'Bangalore',
+        declDate: '2026-12-02',
+        signatureName: 'Suresh Babu N.',
+        signatureMode: 'Typed Name',
+        signatureDataUrl: null,
+        signatureFileName: '',
+        officeReceiptNo: '',
+        officeAmount: '',
+        officeMembershipNo: '',
+        officeStatus: 'Pending'
+      }
+    ];
+
+    let records = [];
+    let pendingDocuments = [];
+    let signatureMode = 'draw';
+    let hasDrawnSignature = false;
+    let uploadedSignatureDataUrl = null;
+    let uploadedSignatureFileName = '';
+    let isDrawingSig = false;
+
+    // Initialize Application
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      setDefaultDates();
+      initSignatureCanvas();
+      loadRecords();
+      syncAdminGateUI();
+      updateBadgeAndStats();
+      if (isAdminSessionActive()) {
+        renderRecordsTable();
+      }
+
+      const savedWebhook = localStorage.getItem(WEBHOOK_KEY) || DEFAULT_WEBHOOK_URL;
+      document.getElementById('webhookUrlInput').value = savedWebhook;
+    });
+
+    // Signature Pad & Scanned Signature Functions
+    function initSignatureCanvas() {
+      const canvas = document.getElementById('signatureCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0) return;
+        const snapshot = hasDrawnSignature ? canvas.toDataURL('image/png') : null;
+        canvas.width = rect.width;
+        canvas.height = rect.height;
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#0F2342';
+        if (snapshot) {
+          const img = new Image();
+          img.onload = () => ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          img.src = snapshot;
+        }
+      }
+
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+
+      function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: clientX - rect.left, y: clientY - rect.top };
+      }
+
+      function startDraw(e) {
+        isDrawingSig = true;
+        hasDrawnSignature = true;
+        document.getElementById('sigCanvasPlaceholder').classList.add('hidden');
+        const pos = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.y);
+      }
+
+      function moveDraw(e) {
+        if (!isDrawingSig) return;
+        if (e.cancelable) e.preventDefault();
+        const pos = getPos(e);
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+      }
+
+      function endDraw() {
+        isDrawingSig = false;
+      }
+
+      canvas.addEventListener('mousedown', startDraw);
+      canvas.addEventListener('mousemove', moveDraw);
+      window.addEventListener('mouseup', endDraw);
+      canvas.addEventListener('touchstart', startDraw, { passive: false });
+      canvas.addEventListener('touchmove', moveDraw, { passive: false });
+      canvas.addEventListener('touchend', endDraw);
+    }
+
+    function switchSignatureMode(mode) {
+      signatureMode = mode;
+      const drawPanel = document.getElementById('sig-draw-panel');
+      const uploadPanel = document.getElementById('sig-upload-panel');
+      const drawBtn = document.getElementById('sig-mode-draw-btn');
+      const uploadBtn = document.getElementById('sig-mode-upload-btn');
+
+      if (mode === 'draw') {
+        drawPanel.classList.remove('hidden');
+        uploadPanel.classList.add('hidden');
+        drawBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-navy-900 text-white shadow-xs transition';
+        uploadBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:text-navy-900 transition';
+        const canvas = document.getElementById('signatureCanvas');
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width > 0 && canvas.width !== rect.width) {
+          canvas.width = rect.width;
+          canvas.height = rect.height;
+          const ctx = canvas.getContext('2d');
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = '#0F2342';
+        }
+      } else {
+        drawPanel.classList.add('hidden');
+        uploadPanel.classList.remove('hidden');
+        uploadBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-navy-900 text-white shadow-xs transition';
+        drawBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:text-navy-900 transition';
+      }
+      lucide.createIcons();
+    }
+
+    function clearSignatureCanvas() {
+      const canvas = document.getElementById('signatureCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      hasDrawnSignature = false;
+      document.getElementById('sigCanvasPlaceholder').classList.remove('hidden');
+    }
+
+    function handleScannedSignatureUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showToast('Please select a valid image file (PNG, JPG, WEBP) for signature.', 'error');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        uploadedSignatureDataUrl = e.target.result;
+        uploadedSignatureFileName = file.name;
+        document.getElementById('scannedSigFileName').textContent = file.name;
+        document.getElementById('scannedSigPreviewImg').src = uploadedSignatureDataUrl;
+        document.getElementById('scannedSigPreviewBox').classList.remove('hidden');
+        showToast('Scanned signature attached.', 'info');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearScannedSignature() {
+      uploadedSignatureDataUrl = null;
+      uploadedSignatureFileName = '';
+      document.getElementById('scannedSigInput').value = '';
+      document.getElementById('scannedSigFileName').textContent = 'No file selected';
+      document.getElementById('scannedSigPreviewBox').classList.add('hidden');
+    }
+
+    function getSignatureCapture() {
+      if (signatureMode === 'draw' && hasDrawnSignature) {
+        const canvas = document.getElementById('signatureCanvas');
+        return {
+          mode: 'Drawn on Pad',
+          dataUrl: canvas.toDataURL('image/png'),
+          fileName: 'Drawn_Signature.png'
+        };
+      }
+      if (signatureMode === 'upload' && uploadedSignatureDataUrl) {
+        return {
+          mode: 'Scanned Upload',
+          dataUrl: uploadedSignatureDataUrl,
+          fileName: uploadedSignatureFileName
+        };
+      }
+      return null;
+    }
+
+    function setDefaultDates() {
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('declDate').value = today;
+    }
+
+    function loadRecords() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          records = JSON.parse(raw);
+        } else {
+          records = [...SAMPLE_RECORDS];
+          saveRecords();
+        }
+      } catch (err) {
+        console.error('Error loading records:', err);
+        records = [...SAMPLE_RECORDS];
+      }
+    }
+
+    function saveRecords() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+        updateBadgeAndStats();
+      } catch (err) {
+        try {
+          const strippedRecords = records.map((rec, idx) => {
+            if (idx === 0 && Array.isArray(rec.documents)) {
+              return {
+                ...rec,
+                documents: rec.documents.map(d => ({ ...d, dataUrl: null, quotaNote: 'Metadata saved (file too large for browser cache)' }))
+              };
+            }
+            return rec;
+          });
+          records = strippedRecords;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+          updateBadgeAndStats();
+          showToast('Saved record & document filenames (file preview omitted due to browser storage limit).', 'info');
+        } catch (innerErr) {
+          showToast('Warning: Browser storage full. Please export Excel and clear old records.', 'error');
+        }
+      }
+    }
+
+    // Document Upload & Live Preview Handlers
+    function handleDocumentUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (files.length === 0) return;
+
+      const selectedCategory = document.getElementById('docCategorySelect').value;
+      const allowedTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+
+      files.forEach(file => {
+        const isExtValid = /\.(pdf|jpe?g|png|webp)$/i.test(file.name);
+        if (!allowedTypes.includes(file.type) && !isExtValid) {
+          showToast(`Skipped "${file.name}": Only PDF, JPG, JPEG, PNG, or WEBP allowed.`, 'error');
+          return;
+        }
+
+        const sizeKB = Math.round(file.size / 1024);
+        const sizeLabel = sizeKB >= 1024 ? `${(sizeKB / 1024).toFixed(2)} MB` : `${Math.max(1, sizeKB)} KB`;
+
+        const reader = new FileReader();
+        reader.onload = function (loadEvent) {
+          pendingDocuments.push({
+            id: 'DOC-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            docType: selectedCategory,
+            fileName: file.name,
+            mimeType: file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'),
+            sizeLabel: sizeLabel,
+            dataUrl: file.size <= 2.5 * 1024 * 1024 ? loadEvent.target.result : null
+          });
+          renderPendingDocuments();
+        };
+        reader.readAsDataURL(file);
+      });
+
+      event.target.value = '';
+      showToast(`Attached ${files.length} document(s) under "${selectedCategory}".`, 'info');
+    }
+
+    function updatePendingDocType(docId, newType) {
+      const doc = pendingDocuments.find(d => d.id === docId);
+      if (doc) {
+        doc.docType = newType;
+      }
+    }
+
+    function removePendingDocument(docId) {
+      pendingDocuments = pendingDocuments.filter(d => d.id !== docId);
+      renderPendingDocuments();
+    }
+
+    function clearPendingDocuments() {
+      pendingDocuments = [];
+      renderPendingDocuments();
+    }
+
+    function renderPendingDocuments() {
+      const wrapper = document.getElementById('uploaded-docs-preview');
+      const grid = document.getElementById('uploaded-docs-grid');
+      const countEl = document.getElementById('uploaded-docs-count');
+
+      countEl.textContent = pendingDocuments.length;
+
+      if (pendingDocuments.length === 0) {
+        wrapper.classList.add('hidden');
+        grid.innerHTML = '';
+        return;
+      }
+
+      wrapper.classList.remove('hidden');
+      grid.innerHTML = pendingDocuments.map(doc => {
+        const isImage = doc.mimeType && doc.mimeType.startsWith('image/') && doc.dataUrl;
+        return `
+          <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs flex flex-col justify-between gap-2.5">
+            <div class="flex items-start gap-2.5">
+              ${isImage
+                ? `<img src="${doc.dataUrl}" alt="${escapeHtml(doc.fileName)}" class="w-12 h-12 rounded-lg object-cover border border-slate-200 shrink-0">`
+                : `<div class="w-12 h-12 rounded-lg bg-red-50 border border-red-200 text-red-700 flex flex-col items-center justify-center shrink-0">
+                     <i data-lucide="file-text" class="w-5 h-5"></i>
+                     <span class="text-[9px] font-extrabold uppercase mt-0.5">PDF</span>
+                   </div>`
+              }
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-bold text-slate-800 truncate" title="${escapeHtml(doc.fileName)}">${escapeHtml(doc.fileName)}</p>
+                <p class="text-[11px] text-slate-500">${escapeHtml(doc.sizeLabel)}</p>
+              </div>
+              <button type="button" onclick="removePendingDocument('${doc.id}')" title="Remove file"
+                class="text-slate-400 hover:text-red-600 p-1 rounded-lg transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <div>
+              <select onchange="updatePendingDocType('${doc.id}', this.value)"
+                class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-navy-900 outline-none">
+                <option value="Passbook Personal Info Sheet" ${doc.docType === 'Passbook Personal Info Sheet' ? 'selected' : ''}>Passbook Personal Info Sheet</option>
+                <option value="FDR (Fixed Deposit Receipt)" ${doc.docType === 'FDR (Fixed Deposit Receipt)' ? 'selected' : ''}>FDR (Fixed Deposit Receipt)</option>
+                <option value="RD Passbook" ${doc.docType === 'RD Passbook' ? 'selected' : ''}>RD Passbook</option>
+                <option value="Share Certificate" ${doc.docType === 'Share Certificate' ? 'selected' : ''}>Share Certificate</option>
+                <option value="Membership Card" ${doc.docType === 'Membership Card' ? 'selected' : ''}>Membership Card</option>
+              </select>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    // Toast Notification Helper
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-red-600 text-white border-red-700'
+        : type === 'info'
+          ? 'bg-navy-900 text-white border-navy-700'
+          : 'bg-emerald-700 text-white border-emerald-800';
+
+      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border ${colors} text-sm font-medium transition-all duration-300 transform translate-y-0`;
+      toast.innerHTML = `
+        <i data-lucide="${type === 'error' ? 'alert-circle' : 'check-circle'}" class="w-5 h-5 shrink-0"></i>
+        <span>${escapeHtml(message)}</span>
+      `;
+      container.appendChild(toast);
+      lucide.createIcons();
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-10px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3800);
+    }
+
+    // Tab Switching
+    function switchTab(tab) {
+      const formView = document.getElementById('view-form');
+      const adminView = document.getElementById('view-admin');
+      const formBtn = document.getElementById('tab-form-btn');
+      const adminBtn = document.getElementById('tab-admin-btn');
+
+      if (tab === 'form') {
+        formView.classList.remove('hidden');
+        adminView.classList.add('hidden');
+        formBtn.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-3.5 border-b-2 border-navy-900 text-navy-900 font-semibold text-sm transition-colors';
+        adminBtn.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-3.5 border-b-2 border-transparent text-slate-500 hover:text-navy-900 font-semibold text-sm transition-colors';
+      } else {
+        formView.classList.add('hidden');
+        adminView.classList.remove('hidden');
+        adminBtn.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-3.5 border-b-2 border-navy-900 text-navy-900 font-semibold text-sm transition-colors';
+        formBtn.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-3.5 border-b-2 border-transparent text-slate-500 hover:text-navy-900 font-semibold text-sm transition-colors';
+        syncAdminGateUI();
+        if (isAdminSessionActive()) {
+          renderRecordsTable();
+        }
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Auto-calculate Age and highlight Senior Citizen (>65)
+    function calculateAgeAndSeniorStatus() {
+      const dobVal = document.getElementById('dob').value;
+      const indicator = document.getElementById('age-indicator');
+      const seniorCheckbox = document.getElementById('statusSeniorCitizen');
+      const seniorCard = document.getElementById('senior-citizen-card');
+
+      if (!dobVal) {
+        indicator.classList.add('hidden');
+        return null;
+      }
+
+      const dobDate = new Date(dobVal);
+      const today = new Date();
+      let age = today.getFullYear() - dobDate.getFullYear();
+      const monthDiff = today.getMonth() - dobDate.getMonth();
+      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dobDate.getDate())) {
+        age--;
+      }
+
+      indicator.classList.remove('hidden');
+      if (age > 65) {
+        indicator.innerHTML = `<span class="inline-flex items-center gap-1 text-amber-800 bg-amber-100 px-2 py-0.5 rounded font-bold">Age: ${age} yrs — Senior Citizen (&gt;65) Priority</span>`;
+        seniorCheckbox.checked = true;
+        seniorCard.classList.add('border-amber-400', 'bg-amber-50/70');
+      } else {
+        indicator.innerHTML = `<span class="text-slate-600">Calculated Age: <strong>${age} years</strong></span>`;
+        seniorCard.classList.remove('border-amber-400', 'bg-amber-50/70');
+      }
+      return age;
+    }
+
+    // Dynamic Occupation Prompt
+    function handleOccupationChange() {
+      const selected = document.querySelector('input[name="occupationType"]:checked')?.value;
+      const label = document.getElementById('occupationDetailsLabel');
+      const input = document.getElementById('occupationDetails');
+
+      if (selected === 'Retired') {
+        label.textContent = 'Retired — Department & Post Held *';
+        input.placeholder = 'Enter the department, organization, and last post held before retirement';
+      } else if (selected === 'Business') {
+        label.textContent = 'Business — Nature & Name of Business';
+        input.placeholder = 'Enter business name and nature of operations';
+      } else if (selected === 'Profession') {
+        label.textContent = 'Profession — Qualification & Practice Details';
+        input.placeholder = 'Enter your professional qualification and area of practice';
+      } else {
+        label.textContent = 'Occupation Particulars / Additional Details';
+        input.placeholder = 'Any additional details you wish to share';
+      }
+    }
+
+    function toggleOtherProfInput() {
+      const isChecked = document.getElementById('profOthersCheck').checked;
+      const container = document.getElementById('otherProfContainer');
+      if (isChecked) {
+        container.classList.remove('hidden');
+      } else {
+        container.classList.add('hidden');
+        document.getElementById('professionOtherText').value = '';
+      }
+    }
+
+    function toggleVehicleDetails(enabled) {
+      const input = document.getElementById('vehicleDetails');
+      input.disabled = !enabled;
+      if (!enabled) input.value = '';
+      else input.focus();
+    }
+
+    function toggleOfficeSection() {
+      const body = document.getElementById('office-use-body');
+      const chevron = document.getElementById('office-chevron');
+      body.classList.toggle('hidden');
+      chevron.classList.toggle('rotate-180');
+    }
+
+    // Form Submission Handler
+    function handleFormSubmit(e) {
+      e.preventDefault();
+
+      const mobile = document.getElementById('mobile').value.trim();
+      if (!/^[0-9]{10}$/.test(mobile)) {
+        showToast('Please enter a valid 10-digit Mobile number.', 'error');
+        document.getElementById('mobile').focus();
+        return;
+      }
+
+      const age = calculateAgeAndSeniorStatus() || '';
+
+      const statusList = Array.from(document.querySelectorAll('input[name="statusCategory"]:checked'))
+        .map(cb => cb.value);
+
+      const accountList = Array.from(document.querySelectorAll('input[name="accountTypes"]:checked'))
+        .map(cb => cb.value);
+
+      const profList = Array.from(document.querySelectorAll('input[name="professionSpec"]:checked'))
+        .map(cb => {
+          if (cb.value === 'Others') {
+            const custom = document.getElementById('professionOtherText').value.trim();
+            return custom ? `Others (${custom})` : 'Others';
+          }
+          return cb.value;
+        });
+
+      const occupationType = document.querySelector('input[name="occupationType"]:checked')?.value || 'Not Specified';
+      const infraOffice = document.querySelector('input[name="infraOffice"]:checked')?.value || 'No';
+      const infraMeeting = document.querySelector('input[name="infraMeeting"]:checked')?.value || 'No';
+      const infraVehicle = document.querySelector('input[name="infraVehicle"]:checked')?.value || 'No';
+      const vehicleDetails = document.getElementById('vehicleDetails').value.trim();
+
+      const sigCapture = getSignatureCapture();
+      if (!sigCapture) {
+        showToast('Please draw your signature on the pad or upload a scanned signature image.', 'error');
+        return;
+      }
+
+      const newRecord = {
+        id: 'MEM-' + Date.now(),
+        isSample: false,
+        submittedAt: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }),
+        depositorName: document.getElementById('depositorName').value.trim(),
+        fatherName: document.getElementById('fatherName').value.trim(),
+        dob: document.getElementById('dob').value,
+        age: age,
+        statusCategory: statusList.join(', ') || 'Not Specified',
+        postalAddress: document.getElementById('postalAddress').value.trim(),
+        landline: document.getElementById('landline').value.trim(),
+        mobile: mobile,
+        email: document.getElementById('email').value.trim(),
+        occupationType: occupationType,
+        occupationDetails: document.getElementById('occupationDetails').value.trim(),
+        partAAssistance: document.getElementById('partAAssistance').value.trim(),
+        accountTypes: accountList.join(', ') || 'None Selected',
+        documents: [...pendingDocuments],
+        uploadedDocTypes: pendingDocuments.map(d => d.docType).join('; ') || 'None',
+        uploadedDocNames: pendingDocuments.map(d => `${d.docType}: ${d.fileName}`).join('; ') || 'None',
+        businessNature: document.getElementById('businessNature').value.trim(),
+        businessAssist: document.getElementById('businessAssist').value.trim(),
+        professionSpec: profList.join(', '),
+        professionExperienceAssist: document.getElementById('professionExperienceAssist').value.trim(),
+        infraOffice: infraOffice,
+        infraMeeting: infraMeeting,
+        infraVehicle: infraVehicle,
+        vehicleDetails: vehicleDetails,
+        infraVehicleFull: infraVehicle === 'Yes' && vehicleDetails ? `Yes (${vehicleDetails})` : infraVehicle,
+        membershipType: document.getElementById('membershipType').value,
+        declPlace: document.getElementById('declPlace').value.trim(),
+        declDate: document.getElementById('declDate').value,
+        signatureName: document.getElementById('signatureName').value.trim(),
+        signatureMode: sigCapture.mode,
+        signatureDataUrl: sigCapture.dataUrl,
+        signatureFileName: sigCapture.fileName,
+        officeReceiptNo: document.getElementById('officeReceiptNo').value.trim(),
+        officeAmount: document.getElementById('officeAmount').value.trim(),
+        officeMembershipNo: document.getElementById('officeMembershipNo').value.trim(),
+        officeStatus: document.getElementById('officeStatus').value
+      };
+
+      records.unshift(newRecord);
+      saveRecords();
+
+      const customWebhook = localStorage.getItem(WEBHOOK_KEY);
+      const webhookUrl = (customWebhook && customWebhook.startsWith('https://script.google.com/'))
+        ? customWebhook
+        : DEFAULT_WEBHOOK_URL;
+
+      if (webhookUrl) {
+        const webhookPayload = { ...newRecord, documents: undefined, signatureDataUrl: undefined };
+        fetch(webhookUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(webhookPayload)
+        }).catch(err => console.warn('Webhook sync error:', err));
+      }
+
+      showToast(`Application for ${newRecord.depositorName} submitted & synced to Google Sheet!`);
+      resetApplicationForm(false);
+      if (isAdminSessionActive()) {
+        switchTab('admin');
+      }
+    }
+
+    function resetApplicationForm(notify = true) {
+      document.getElementById('depositor-form').reset();
+      document.getElementById('age-indicator').classList.add('hidden');
+      document.getElementById('senior-citizen-card').classList.remove('border-amber-400', 'bg-amber-50/70');
+      document.getElementById('otherProfContainer').classList.add('hidden');
+      document.getElementById('vehicleDetails').disabled = true;
+      clearPendingDocuments();
+      clearSignatureCanvas();
+      clearScannedSignature();
+      switchSignatureMode('draw');
+      setDefaultDates();
+      if (notify) showToast('Form fields cleared.', 'info');
+    }
+
+    // Update Counters & Summary Cards
+    function updateBadgeAndStats() {
+      document.getElementById('member-count-badge').textContent = records.length;
+      document.getElementById('stat-total').textContent = records.length;
+
+      const seniors = records.filter(r =>
+        (r.age && Number(r.age) > 65) || (r.statusCategory && r.statusCategory.includes('Senior Citizen'))
+      ).length;
+      document.getElementById('stat-seniors').textContent = seniors;
+
+      const profs = records.filter(r =>
+        r.professionSpec && r.professionSpec.trim().length > 0
+      ).length;
+      document.getElementById('stat-profs').textContent = profs;
+
+      const active = records.filter(r =>
+        r.officeStatus === 'Active' || r.officeStatus === 'Approved'
+      ).length;
+      document.getElementById('stat-active').textContent = active;
+    }
+
+    // Render Admin Table with Inline Office Editing
+    function renderRecordsTable() {
+      const tbody = document.getElementById('records-tbody');
+      const emptyState = document.getElementById('empty-state');
+
+      const q = document.getElementById('filterSearch').value.toLowerCase().trim();
+      const accFilter = document.getElementById('filterAccount').value;
+      const profFilter = document.getElementById('filterProfession').value;
+      const statusFilter = document.getElementById('filterStatus').value;
+
+      const filtered = records.filter(rec => {
+        const matchesQuery = !q ||
+          rec.depositorName.toLowerCase().includes(q) ||
+          rec.fatherName.toLowerCase().includes(q) ||
+          rec.mobile.includes(q) ||
+          (rec.officeReceiptNo && rec.officeReceiptNo.toLowerCase().includes(q)) ||
+          (rec.officeMembershipNo && rec.officeMembershipNo.toLowerCase().includes(q));
+
+        const matchesAcc = !accFilter || (rec.accountTypes && rec.accountTypes.includes(accFilter));
+        const matchesProf = !profFilter ||
+          (rec.professionSpec && rec.professionSpec.includes(profFilter)) ||
+          (rec.occupationType && rec.occupationType === profFilter);
+        const matchesStatus = !statusFilter || rec.officeStatus === statusFilter;
+
+        return matchesQuery && matchesAcc && matchesProf && matchesStatus;
+      });
+
+      tbody.innerHTML = '';
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      filtered.forEach(rec => {
+        const isSenior = (rec.age && Number(rec.age) > 65) || (rec.statusCategory && rec.statusCategory.includes('Senior Citizen'));
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50/90 transition';
+
+        tr.innerHTML = `
+          <td class="py-3.5 px-4 align-top">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-bold text-navy-900">${escapeHtml(rec.depositorName)}</span>
+              ${rec.isSample ? '<span class="text-[10px] font-bold uppercase bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded">Sample</span>' : ''}
+            </div>
+            <div class="text-xs text-slate-500 mt-0.5">S/o, W/o: ${escapeHtml(rec.fatherName)}</div>
+            <div class="text-[11px] text-slate-400 mt-1">${escapeHtml(rec.membershipType)}</div>
+          </td>
+
+          <td class="py-3.5 px-4 align-top">
+            <div class="font-semibold text-slate-800">${escapeHtml(rec.mobile)}</div>
+            <div class="text-xs text-slate-500">${rec.age ? `Age: ${rec.age} yrs` : escapeHtml(rec.dob)}</div>
+            ${isSenior ? '<span class="inline-block mt-1 text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">Senior Citizen (&gt;65)</span>' : ''}
+          </td>
+
+          <td class="py-3.5 px-4 align-top">
+            <div class="flex flex-wrap gap-1">
+              ${(rec.accountTypes || '').split(',').map(a => a.trim()).filter(Boolean).map(acc => `
+                <span class="text-xs font-bold px-2 py-0.5 rounded-md ${
+                  acc === 'FD' ? 'bg-indigo-100 text-indigo-800' :
+                  acc === 'RD' ? 'bg-purple-100 text-purple-800' :
+                  acc.includes('Membership') ? 'bg-amber-100 text-amber-900 border border-amber-300' :
+                  'bg-sky-100 text-sky-800'
+                }">
+                  ${escapeHtml(acc)}
+                </span>
+              `).join('')}
+            </div>
+            ${Array.isArray(rec.documents) && rec.documents.length > 0 ? `
+              <button type="button" onclick="viewRecordDetails('${rec.id}')" class="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-md transition">
+                <i data-lucide="paperclip" class="w-3 h-3"></i>
+                <span>${rec.documents.length} Doc(s) Attached</span>
+              </button>
+            ` : `<div class="mt-1.5 text-[11px] text-slate-400">No docs uploaded</div>`}
+          </td>
+
+          <td class="py-3.5 px-4 align-top max-w-xs">
+            <div class="font-semibold text-slate-800 text-xs">${escapeHtml(rec.occupationType)}</div>
+            ${rec.professionSpec ? `<div class="text-xs font-bold text-navy-700 mt-0.5">${escapeHtml(rec.professionSpec)}</div>` : ''}
+            <div class="text-xs text-slate-500 line-clamp-2 mt-0.5">${escapeHtml(rec.occupationDetails || rec.businessNature || '-')}</div>
+          </td>
+
+          <td class="py-3.5 px-3 align-top bg-slate-50/70">
+            <input type="text" value="${escapeHtml(rec.officeReceiptNo || '')}" placeholder="Receipt No"
+              onchange="updateOfficeField('${rec.id}', 'officeReceiptNo', this.value)"
+              class="w-28 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs focus:border-navy-700 outline-none">
+          </td>
+
+          <td class="py-3.5 px-3 align-top bg-slate-50/70">
+            <input type="number" value="${escapeHtml(rec.officeAmount || '')}" placeholder="₹ Amount"
+              onchange="updateOfficeField('${rec.id}', 'officeAmount', this.value)"
+              class="w-24 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs focus:border-navy-700 outline-none">
+          </td>
+
+          <td class="py-3.5 px-3 align-top bg-slate-50/70">
+            <input type="text" value="${escapeHtml(rec.officeMembershipNo || '')}" placeholder="Mem. No"
+              onchange="updateOfficeField('${rec.id}', 'officeMembershipNo', this.value)"
+              class="w-28 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs focus:border-navy-700 outline-none">
+          </td>
+
+          <td class="py-3.5 px-3 align-top bg-slate-50/70">
+            <select onchange="updateOfficeField('${rec.id}', 'officeStatus', this.value)"
+              class="rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold outline-none ${
+                rec.officeStatus === 'Active' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' :
+                rec.officeStatus === 'Approved' ? 'bg-blue-50 text-blue-800 border-blue-300' :
+                'bg-amber-50 text-amber-800 border-amber-300'
+              }">
+              <option value="Pending" ${rec.officeStatus === 'Pending' ? 'selected' : ''}>Pending</option>
+              <option value="Approved" ${rec.officeStatus === 'Approved' ? 'selected' : ''}>Approved</option>
+              <option value="Active" ${rec.officeStatus === 'Active' ? 'selected' : ''}>Active</option>
+            </select>
+          </td>
+
+          <td class="py-3.5 px-4 align-top text-center">
+            <div class="inline-flex items-center gap-1.5">
+              <button type="button" onclick="viewRecordDetails('${rec.id}')" title="View Full Form Details"
+                class="p-1.5 rounded-lg text-navy-700 hover:bg-navy-50 transition">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+              <button type="button" onclick="deleteRecord('${rec.id}')" title="Delete Record"
+                class="p-1.5 rounded-lg text-red-600 hover:bg-red-50 transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      lucide.createIcons();
+    }
+
+    function updateOfficeField(id, field, value) {
+      const idx = records.findIndex(r => r.id === id);
+      if (idx !== -1) {
+        records[idx][field] = value.trim();
+        saveRecords();
+        if (field === 'officeStatus') renderRecordsTable();
+        showToast('Office record updated & saved.', 'info');
+      }
+    }
+
+    function deleteRecord(id) {
+      records = records.filter(r => r.id !== id);
+      saveRecords();
+      renderRecordsTable();
+      showToast('Record removed from registry.', 'info');
+    }
+
+    function clearSampleRecords() {
+      const before = records.length;
+      records = records.filter(r => !r.isSample);
+      saveRecords();
+      renderRecordsTable();
+      const removed = before - records.length;
+      showToast(removed > 0 ? `Cleared ${removed} sample record(s).` : 'No sample records remaining.', 'info');
+    }
+
+    // View Full Details Modal
+    function viewRecordDetails(id) {
+      const rec = records.find(r => r.id === id);
+      if (!rec) return;
+
+      const docsList = Array.isArray(rec.documents) ? rec.documents : [];
+      const docsHtml = docsList.length > 0
+        ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-2">
+            ${docsList.map(doc => {
+              const isImg = doc.mimeType && doc.mimeType.startsWith('image/') && doc.dataUrl;
+              return `
+                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    ${isImg
+                      ? `<img src="${doc.dataUrl}" alt="${escapeHtml(doc.fileName)}" class="w-10 h-10 rounded-lg object-cover border border-slate-300 shrink-0">`
+                      : `<div class="w-10 h-10 rounded-lg bg-navy-100 text-navy-800 flex items-center justify-center shrink-0"><i data-lucide="file-check" class="w-5 h-5"></i></div>`
+                    }
+                    <div class="min-w-0">
+                      <span class="block text-[11px] font-bold text-navy-900">${escapeHtml(doc.docType)}</span>
+                      <span class="block text-xs text-slate-600 truncate" title="${escapeHtml(doc.fileName)}">${escapeHtml(doc.fileName)}</span>
+                      <span class="block text-[10px] text-slate-400">${escapeHtml(doc.sizeLabel || '')}</span>
+                    </div>
+                  </div>
+                  ${doc.dataUrl
+                    ? `<a href="${doc.dataUrl}" download="${escapeHtml(doc.fileName)}" title="Download Document"
+                         class="shrink-0 inline-flex items-center gap-1 bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg transition">
+                         <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                         <span>Save</span>
+                       </a>`
+                    : `<span class="shrink-0 text-[10px] font-medium text-slate-500 bg-slate-200 px-2 py-1 rounded">Metadata Only</span>`
+                  }
+                </div>
+              `;
+            }).join('')}
+          </div>`
+        : `<p class="text-xs text-slate-500 italic mt-1">No supporting documents attached to this application.</p>`;
+
+      const content = document.getElementById('detail-modal-content');
+      content.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div><span class="text-xs text-slate-500 block">1(a) Name of Depositor</span><strong class="text-navy-900">${escapeHtml(rec.depositorName)}</strong></div>
+          <div><span class="text-xs text-slate-500 block">1(b) Father's Name</span><strong>${escapeHtml(rec.fatherName)}</strong></div>
+          <div><span class="text-xs text-slate-500 block">1(c) Date of Birth &amp; Age</span><strong>${escapeHtml(rec.dob)} (${rec.age || '-'} yrs)</strong></div>
+          <div><span class="text-xs text-slate-500 block">2. Status Category</span><strong>${escapeHtml(rec.statusCategory)}</strong></div>
+        </div>
+
+        <div class="space-y-2 border-b border-slate-200 pb-3">
+          <h4 class="font-bold text-navy-900 text-xs uppercase">3. Communication Particulars</h4>
+          <p><span class="text-slate-500">Address:</span> ${escapeHtml(rec.postalAddress)}</p>
+          <p><span class="text-slate-500">Mobile:</span> <strong>${escapeHtml(rec.mobile)}</strong> | <span class="text-slate-500">Landline:</span> ${escapeHtml(rec.landline || 'N/A')} | <span class="text-slate-500">Email:</span> ${escapeHtml(rec.email || 'N/A')}</p>
+        </div>
+
+        <div class="space-y-2 border-b border-slate-200 pb-3">
+          <h4 class="font-bold text-navy-900 text-xs uppercase">4 &amp; 5. Occupation &amp; Service (Part-A)</h4>
+          <p><span class="text-slate-500">Occupation:</span> <strong>${escapeHtml(rec.occupationType)}</strong> — ${escapeHtml(rec.occupationDetails || 'N/A')}</p>
+          <p><span class="text-slate-500">Assistance Offered:</span> ${escapeHtml(rec.partAAssistance || 'N/A')}</p>
+        </div>
+
+        <div class="space-y-2 border-b border-slate-200 pb-3">
+          <h4 class="font-bold text-navy-900 text-xs uppercase">Part-B: Accounts, Documents, Expertise &amp; Infrastructure</h4>
+          <p><span class="text-slate-500">SGRB Accounts Held:</span> <strong>${escapeHtml(rec.accountTypes)}</strong></p>
+          <div>
+            <span class="text-slate-500">Attached Supporting Documents (${docsList.length}):</span>
+            ${docsHtml}
+          </div>
+          <p><span class="text-slate-500">Business:</span> ${escapeHtml(rec.businessNature || 'N/A')} | <span class="text-slate-500">Assist:</span> ${escapeHtml(rec.businessAssist || 'N/A')}</p>
+          <p><span class="text-slate-500">Profession:</span> <strong>${escapeHtml(rec.professionSpec || 'N/A')}</strong> | <span class="text-slate-500">Experience Assist:</span> ${escapeHtml(rec.professionExperienceAssist || 'N/A')}</p>
+          <p><span class="text-slate-500">Infrastructure:</span> Office: <strong>${escapeHtml(rec.infraOffice)}</strong> | Meeting Space: <strong>${escapeHtml(rec.infraMeeting)}</strong> | Vehicle: <strong>${escapeHtml(rec.infraVehicleFull || rec.infraVehicle)}</strong></p>
+        </div>
+
+        <div class="bg-amber-50/70 p-3.5 rounded-xl border border-amber-200 text-xs space-y-2.5">
+          <p><strong>Membership:</strong> ${escapeHtml(rec.membershipType)} | <strong>Place &amp; Date:</strong> ${escapeHtml(rec.declPlace)}, ${escapeHtml(rec.declDate)}</p>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-2.5 rounded-lg border border-amber-200/80">
+            <div>
+              <p><strong>Applicant Name:</strong> <em>${escapeHtml(rec.signatureName)}</em></p>
+              <p class="text-[11px] text-slate-500">Signature Method: ${escapeHtml(rec.signatureMode || 'Typed Name')}</p>
+            </div>
+            ${rec.signatureDataUrl ? `
+              <div class="flex items-center gap-2">
+                <img src="${rec.signatureDataUrl}" alt="Applicant Signature" class="h-12 max-w-[180px] object-contain border border-slate-200 rounded bg-slate-50 p-1">
+                <a href="${rec.signatureDataUrl}" download="${escapeHtml(rec.signatureFileName || 'Applicant_Signature.png')}"
+                  class="inline-flex items-center gap-1 bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-semibold px-2.5 py-1.5 rounded-lg transition">
+                  <i data-lucide="download" class="w-3 h-3"></i>
+                  <span>Signature</span>
+                </a>
+              </div>
+            ` : ''}
+          </div>
+          <p class="text-navy-900"><strong>Office Use:</strong> Receipt: ${escapeHtml(rec.officeReceiptNo || '-')} | Amount: ₹${escapeHtml(rec.officeAmount || '0')} | Mem No: ${escapeHtml(rec.officeMembershipNo || '-')} | Status: <strong>${escapeHtml(rec.officeStatus)}</strong></p>
+        </div>
+      `;
+      document.getElementById('detail-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detail-modal').classList.add('hidden');
+    }
+
+    // Export Full Formatted Excel (.xlsx) via SheetJS
+    function exportToExcel() {
+      if (!isAdminSessionActive()) {
+        showToast('Admin authentication required to export Excel reports.', 'error');
+        syncAdminGateUI();
+        return;
+      }
+
+      if (records.length === 0) {
+        showToast('No records available to export.', 'error');
+        return;
+      }
+
+      if (typeof XLSX === 'undefined') {
+        showToast('Excel library not loaded. Falling back to CSV export.', 'info');
+        exportToCSV();
+        return;
+      }
+
+      const worksheetRows = records.map((r, idx) => {
+        const docs = Array.isArray(r.documents) ? r.documents : [];
+        const docTypesSummary = docs.length > 0 ? docs.map(d => d.docType).join('; ') : (r.uploadedDocTypes || 'None');
+        const docNamesSummary = docs.length > 0 ? docs.map(d => `${d.docType}: ${d.fileName}`).join('; ') : (r.uploadedDocNames || 'None');
+        return {
+          'Sl No': idx + 1,
+          'Submitted At': r.submittedAt || '',
+          'Depositor Name': r.depositorName || '',
+          'Father / Husband Name': r.fatherName || '',
+          'Date of Birth': r.dob || '',
+          'Age': r.age || '',
+          'Status Category': r.statusCategory || '',
+          'Full Postal Address': r.postalAddress || '',
+          'Landline': r.landline || '',
+          'Mobile': r.mobile || '',
+          'Email': r.email || '',
+          'Part A - 4. Occupation Category': r.occupationType || '',
+          'Part A - 4. Occupation / Dept & Post Details': r.occupationDetails || '',
+          'Part A - 5. Assistance / Service to Association': r.partAAssistance || '',
+          'Part B - 1. SGRB Account Types': r.accountTypes || '',
+          'Part B - 1(b) Uploaded Document Categories': docTypesSummary,
+          'Part B - 1(b) Uploaded File Names': docNamesSummary,
+          'Part B - 2(a)(1) Nature of Business': r.businessNature || '',
+          'Part B - 2(a)(2) Business Assistance': r.businessAssist || '',
+          'Part B - 2(b) Professional Specialization': r.professionSpec || '',
+          'Part B - 2(b) Professional Experience Assistance': r.professionExperienceAssist || '',
+          'Part B - 3(a)(i) Space for Running Office': r.infraOffice || '',
+          'Part B - 3(a)(ii) Space for Conducting Meetings': r.infraMeeting || '',
+          'Part B - 3(b) Vehicle Support': r.infraVehicleFull || r.infraVehicle || '',
+          'Declaration - Membership Type': r.membershipType || '',
+          'Declaration - Place': r.declPlace || '',
+          'Declaration - Date': r.declDate || '',
+          'Applicant Name': r.signatureName || '',
+          'Signature Mode': r.signatureMode || 'Typed Name',
+          'Signature File': r.signatureFileName || '',
+          'Office Use - Fee Paid Receipt No.': r.officeReceiptNo || '',
+          'Office Use - Amount (INR)': r.officeAmount || '',
+          'Office Use - Membership No.': r.officeMembershipNo || '',
+          'Office Use - Status': r.officeStatus || ''
+        };
+      });
+
+      const worksheet = XLSX.utils.json_to_sheet(worksheetRows);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Depositors Registry');
+      XLSX.writeFile(workbook, 'SGRB_Vedike_Members_Database.xlsx');
+      showToast('Exported Excel (.xlsx) workbook successfully!');
+    }
+
+    // Export CSV Fallback
+    function exportToCSV() {
+      if (!isAdminSessionActive()) {
+        showToast('Admin authentication required to export CSV reports.', 'error');
+        syncAdminGateUI();
+        return;
+      }
+
+      if (records.length === 0) {
+        showToast('No records available to export.', 'error');
+        return;
+      }
+
+      const headers = [
+        'Sl No', 'Submitted At', 'Depositor Name', 'Father Name', 'DOB', 'Age', 'Status',
+        'Address', 'Landline', 'Mobile', 'Email', 'Occupation', 'Occupation Details',
+        'Part A Assistance', 'SGRB Accounts', 'Uploaded Doc Types', 'Uploaded File Names',
+        'Business Nature', 'Business Assist',
+        'Profession', 'Profession Assist', 'Office Space', 'Meeting Space', 'Vehicle',
+        'Membership Type', 'Place', 'Date', 'Signature', 'Signature Mode', 'Receipt No', 'Amount', 'Membership No', 'Office Status'
+      ];
+
+      const csvRows = [headers.join(',')];
+
+      records.forEach((r, idx) => {
+        const docs = Array.isArray(r.documents) ? r.documents : [];
+        const docTypesSummary = docs.length > 0 ? docs.map(d => d.docType).join('; ') : (r.uploadedDocTypes || 'None');
+        const docNamesSummary = docs.length > 0 ? docs.map(d => `${d.docType}: ${d.fileName}`).join('; ') : (r.uploadedDocNames || 'None');
+        const row = [
+          idx + 1, r.submittedAt, r.depositorName, r.fatherName, r.dob, r.age, r.statusCategory,
+          r.postalAddress, r.landline, r.mobile, r.email, r.occupationType, r.occupationDetails,
+          r.partAAssistance, r.accountTypes, docTypesSummary, docNamesSummary,
+          r.businessNature, r.businessAssist,
+          r.professionSpec, r.professionExperienceAssist, r.infraOffice, r.infraMeeting, r.infraVehicleFull || r.infraVehicle,
+          r.membershipType, r.declPlace, r.declDate, r.signatureName, r.signatureMode || 'Typed Name',
+          r.officeReceiptNo, r.officeAmount, r.officeMembershipNo, r.officeStatus
+        ].map(val => `"${String(val ?? '').replace(/"/g, '""')}"`);
+        csvRows.push(row.join(','));
+      });
+
+      const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'SGRB_Vedike_Members_Database.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported CSV file successfully!');
+    }
+
+    // Cloud Guide Modal Functions
+    function toggleGuideModal(show) {
+      const modal = document.getElementById('guide-modal');
+      if (show) modal.classList.remove('hidden');
+      else modal.classList.add('hidden');
+    }
+
+    function copyAppsScript() {
+      const codeText = document.getElementById('apps-script-code').innerText;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(codeText)
+          .then(() => showToast('Apps Script copied to clipboard!', 'info'))
+          .catch(() => fallbackCopyText(codeText));
+      } else {
+        fallbackCopyText(codeText);
+      }
+    }
+
+    function fallbackCopyText(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      showToast('Apps Script copied to clipboard!', 'info');
+    }
+
+    function saveWebhookUrl() {
+      const url = document.getElementById('webhookUrlInput').value.trim();
+      if (!url) {
+        localStorage.setItem(WEBHOOK_KEY, DEFAULT_WEBHOOK_URL);
+        document.getElementById('webhookUrlInput').value = DEFAULT_WEBHOOK_URL;
+        showToast('Restored default live Google Sheet Webhook URL.', 'info');
+        return;
+      }
+      localStorage.setItem(WEBHOOK_KEY, url);
+      showToast('Live Cloud Webhook URL saved!');
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+</html>
