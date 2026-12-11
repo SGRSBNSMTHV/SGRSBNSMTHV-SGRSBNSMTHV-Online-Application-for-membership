@@ -102,7 +102,7 @@
           </div>
           <div class="hidden md:flex items-center gap-2 text-xs text-slate-500">
             <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span>Live Google Sheet + Local Excel Sync Active</span>
+            <span>Two-Way Google Sheet Sync Active</span>
           </div>
         </div>
       </div>
@@ -742,10 +742,15 @@
           <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
               <h2 class="text-2xl font-bold text-navy-900">Depositor Registry &amp; Excel Export</h2>
-              <p class="text-sm text-slate-600 mt-1">Manage local device applications, update Office Use fields inline, and download the complete multi-column Excel (.xlsx) workbook.</p>
+              <p class="text-sm text-slate-600 mt-1">Automatically fetches live applications from your Google Sheet. Update Office Use fields inline to approve members directly in your sheet.</p>
             </div>
 
             <div class="flex flex-wrap items-center gap-3">
+              <button type="button" id="sync-sheet-btn" onclick="fetchRecordsFromGoogleSheet(true)" class="inline-flex items-center gap-2 bg-navy-900 hover:bg-navy-800 text-white font-bold px-4 py-2.5 rounded-xl shadow-sm transition text-sm">
+                <i data-lucide="refresh-cw" id="sync-sheet-icon" class="w-4 h-4 text-saffron-500"></i>
+                <span id="sync-sheet-label">Refresh from Google Sheet</span>
+              </button>
+
               <button type="button" onclick="exportToExcel()" class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl shadow-sm transition text-sm">
                 <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
                 <span>Download Excel (.xlsx)</span>
@@ -758,7 +763,7 @@
 
               <button type="button" onclick="toggleGuideModal(true)" class="inline-flex items-center gap-2 bg-navy-50 hover:bg-navy-100 text-navy-900 border border-navy-200 font-semibold px-4 py-2.5 rounded-xl transition text-sm">
                 <i data-lucide="cloud-cog" class="w-4 h-4 text-navy-700"></i>
-                <span>Live Sheet Webhook Settings</span>
+                <span>Two-Way Sheet Script</span>
               </button>
             </div>
           </div>
@@ -766,7 +771,7 @@
           <!-- Quick Stats Strip -->
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-5 border-t border-slate-100">
             <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-              <span class="text-xs font-semibold text-slate-500 uppercase">Local Records</span>
+              <span class="text-xs font-semibold text-slate-500 uppercase">Total Registry Records</span>
               <p id="stat-total" class="text-2xl font-extrabold text-navy-900 mt-0.5">0</p>
             </div>
             <div class="bg-amber-50 p-3.5 rounded-xl border border-amber-200">
@@ -826,7 +831,7 @@
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-2 mt-3 pt-3 border-t border-slate-100 text-xs">
-            <span class="text-slate-500">Tip: All online submissions automatically sync to your connected Google Sheet. Local browser records can also be edited below.</span>
+            <span id="sheet-sync-status" class="text-slate-600 font-medium">Tip: Changing Receipt No., Amount, Membership No., or Status below automatically updates your Google Sheet row.</span>
             <div class="flex items-center gap-3">
               <button type="button" onclick="clearSampleRecords()" class="text-amber-700 hover:text-amber-900 font-semibold underline">Clear Sample Records Only</button>
               <button type="button" onclick="switchTab('form')" class="text-navy-700 hover:text-navy-900 font-semibold">+ Add New Member</button>
@@ -906,42 +911,120 @@
       </div>
 
       <div class="p-6 space-y-4 text-sm text-slate-700 leading-relaxed">
-        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-xs text-emerald-900">
-          <strong>Live Google Sheet Webhook Connected:</strong> Every submission from any device automatically posts directly to your configured Google Apps Script endpoint.
+        <div class="bg-amber-50 border border-amber-300 rounded-xl p-3.5 text-xs text-amber-950">
+          <strong>Important Setup Checklist:</strong>
+          <ul class="list-disc pl-4 mt-1 space-y-1">
+            <li>Make sure your Google Sheet is a native Google Sheet (not a raw <code>.xlsx</code> file — click <em>File → Save as Google Sheets</em> if needed).</li>
+            <li>Paste the Two-Way Script below into <strong>Extensions → Apps Script</strong>, click <strong>Deploy → New deployment → Web app</strong> (<em>Execute as: Me</em>, <em>Who has access: Anyone</em>), and paste your new <code>/exec</code> URL in the box at the bottom of this popup!</li>
+          </ul>
         </div>
-
-        <ol class="list-decimal pl-5 space-y-2.5">
-          <li>Open your connected <strong>Google Sheet</strong> in Google Drive to view all live online submissions in real time.</li>
-          <li>To download an Excel file anytime from Google Sheets, click <strong>File → Download → Microsoft Excel (.xlsx)</strong>.</li>
-          <li>Reference Apps Script code running on your sheet:</li>
-        </ol>
 
         <div class="relative bg-slate-900 text-slate-100 rounded-xl p-4 font-mono text-xs overflow-x-auto">
           <button type="button" onclick="copyAppsScript()" class="absolute top-3 right-3 bg-slate-700 hover:bg-slate-600 text-white px-2.5 py-1 rounded-lg text-xs font-sans">
-            Copy Script
+            Copy Two-Way Script
           </button>
-<pre id="apps-script-code">function doGet(e) {
-  return ContentService.createTextOutput("SUCCESS: SGRB Vedike Google Sheet Webhook is LIVE and Ready!");
+<pre id="apps-script-code">const HEADERS = [
+  "Submitted At", "Depositor Name", "Father Name", "DOB", "Age",
+  "Status Category", "Postal Address", "Landline", "Mobile", "Email",
+  "Part A - 4. Occupation Category", "Part A - 4. Occupation / Dept & Post Details", "Part A - 5. Assistance / Service to Association",
+  "Part B - 1. SGRB Account Types", "Part B - 1(b) Uploaded Document Categories", "Part B - 1(b) Uploaded File Names",
+  "Part B - 2(a)(1) Nature of Business", "Part B - 2(a)(2) Business Assistance",
+  "Part B - 2(b) Professional Specialization", "Part B - 2(b) Professional Experience Assistance",
+  "Part B - 3(a)(i) Space for Running Office", "Part B - 3(a)(ii) Space for Conducting Meetings", "Part B - 3(b) Vehicle Support",
+  "Declaration - Membership Type", "Declaration - Place", "Declaration - Date", "Applicant Digital Signature",
+  "Office Use - Fee Paid Receipt No.", "Office Use - Amount (INR)", "Office Use - Membership No.", "Office Use - Status"
+];
+
+function doGet(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : "";
+
+  if (action === "getRecords") {
+    var lastRow = sheet.getLastRow();
+    if (lastRow <= 1) {
+      return ContentService.createTextOutput(JSON.stringify({ status: "success", records: [] }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+    var values = sheet.getRange(2, 1, lastRow - 1, HEADERS.length).getDisplayValues();
+    var records = values.map(function(row, idx) {
+      return {
+        sheetRow: idx + 2,
+        submittedAt: row[0],
+        depositorName: row[1],
+        fatherName: row[2],
+        dob: row[3],
+        age: row[4],
+        statusCategory: row[5],
+        postalAddress: row[6],
+        landline: row[7],
+        mobile: row[8],
+        email: row[9],
+        occupationType: row[10],
+        occupationDetails: row[11],
+        partAAssistance: row[12],
+        accountTypes: row[13],
+        uploadedDocTypes: row[14],
+        uploadedDocNames: row[15],
+        businessNature: row[16],
+        businessAssist: row[17],
+        professionSpec: row[18],
+        professionExperienceAssist: row[19],
+        infraOffice: row[20],
+        infraMeeting: row[21],
+        infraVehicleFull: row[22],
+        membershipType: row[23],
+        declPlace: row[24],
+        declDate: row[25],
+        signatureName: row[26],
+        officeReceiptNo: row[27],
+        officeAmount: row[28],
+        officeMembershipNo: row[29],
+        officeStatus: row[30] || "Pending"
+      };
+    });
+    return ContentService.createTextOutput(JSON.stringify({ status: "success", records: records }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  return ContentService.createTextOutput("SUCCESS: SGRB Vedike Two-Way Google Sheet Webhook is LIVE!");
 }
 
 function doPost(e) {
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
   var data = JSON.parse(e.postData.contents);
-  
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow([
-      "Submitted At", "Depositor Name", "Father Name", "DOB", "Age",
-      "Status Category", "Postal Address", "Landline", "Mobile", "Email",
-      "Part A - 4. Occupation Category", "Part A - 4. Occupation / Dept & Post Details", "Part A - 5. Assistance / Service to Association",
-      "Part B - 1. SGRB Account Types", "Part B - 1(b) Uploaded Document Categories", "Part B - 1(b) Uploaded File Names",
-      "Part B - 2(a)(1) Nature of Business", "Part B - 2(a)(2) Business Assistance",
-      "Part B - 2(b) Professional Specialization", "Part B - 2(b) Professional Experience Assistance",
-      "Part B - 3(a)(i) Space for Running Office", "Part B - 3(a)(ii) Space for Conducting Meetings", "Part B - 3(b) Vehicle Support",
-      "Declaration - Membership Type", "Declaration - Place", "Declaration - Date", "Applicant Digital Signature",
-      "Office Use - Fee Paid Receipt No.", "Office Use - Amount (INR)", "Office Use - Membership No.", "Office Use - Status"
-    ]);
+
+  if (data.action === "updateOffice") {
+    var targetRow = Number(data.sheetRow);
+    if (!targetRow || targetRow < 2) {
+      var lastR = sheet.getLastRow();
+      if (lastR >= 2) {
+        var lookup = sheet.getRange(2, 1, lastR - 1, 9).getDisplayValues();
+        for (var i = 0; i < lookup.length; i++) {
+          if (lookup[i][1] === data.depositorName && lookup[i][8] === data.mobile) {
+            targetRow = i + 2;
+            break;
+          }
+        }
+      }
+    }
+    if (targetRow >= 2 && targetRow <= sheet.getLastRow()) {
+      sheet.getRange(targetRow, 28, 1, 4).setValues([[
+        data.officeReceiptNo || "",
+        data.officeAmount || "",
+        data.officeMembershipNo || "",
+        data.officeStatus || "Pending"
+      ]]);
+      return ContentService.createTextOutput(JSON.stringify({ status: "updated", sheetRow: targetRow }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+    return ContentService.createTextOutput(JSON.stringify({ status: "not_found" }))
+      .setMimeType(ContentService.MimeType.JSON);
   }
-  
+
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(HEADERS);
+  }
+
   sheet.appendRow([
     data.submittedAt, data.depositorName, data.fatherName, data.dob, data.age,
     data.statusCategory, data.postalAddress, data.landline, data.mobile, data.email,
@@ -951,20 +1034,20 @@ function doPost(e) {
     data.professionSpec, data.professionExperienceAssist,
     data.infraOffice, data.infraMeeting, data.infraVehicleFull,
     data.membershipType, data.declPlace, data.declDate, data.signatureName,
-    data.officeReceiptNo, data.officeAmount, data.officeMembershipNo, data.officeStatus
+    data.officeReceiptNo, data.officeAmount, data.officeMembershipNo, data.officeStatus || "Pending"
   ]);
-  
-  return ContentService.createTextOutput(JSON.stringify({status: "success"}))
+
+  return ContentService.createTextOutput(JSON.stringify({ status: "success", sheetRow: sheet.getLastRow() }))
     .setMimeType(ContentService.MimeType.JSON);
 }</pre>
         </div>
 
         <div class="bg-blue-50 border border-blue-200 rounded-xl p-3.5 text-xs text-blue-900">
-          <strong>Active Webhook Endpoint URL:</strong>
+          <strong>Active Webhook Endpoint URL (Paste your newly deployed <code>/exec</code> URL here):</strong>
           <div class="flex flex-col sm:flex-row gap-2 mt-2">
-            <input type="url" id="webhookUrlInput" placeholder="https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec"
+            <input type="url" id="webhookUrlInput" placeholder="https://script.google.com/macros/s/YOUR_NEW_SCRIPT_ID/exec"
               class="flex-1 rounded-lg border border-blue-300 bg-white px-3 py-1.5 text-xs text-slate-800 outline-none">
-            <button type="button" onclick="saveWebhookUrl()" class="bg-navy-900 text-white font-semibold px-3.5 py-1.5 rounded-lg">Save URL</button>
+            <button type="button" onclick="saveWebhookUrl()" class="bg-navy-900 text-white font-semibold px-3.5 py-1.5 rounded-lg">Save &amp; Sync Now</button>
           </div>
         </div>
       </div>
@@ -979,6 +1062,7 @@ function doPost(e) {
   <script>
     const STORAGE_KEY = 'sgrb_vedike_depositors_v1';
     const WEBHOOK_KEY = 'sgrb_vedike_webhook_url';
+    // NOTE: Replace this URL if you deploy a new Google Apps Script Web App URL
     const DEFAULT_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbw4DfLJe3vQ7YAoVVi28MOQHHfqt0GkUooq5Tic-LrJdMOTEy2BNz_7hJL0GzzyhfD-kA/exec';
     const ADMIN_AUTH_KEY = 'sgrb_vedike_admin_session_v1';
 
@@ -1070,7 +1154,8 @@ function doPost(e) {
         syncAdminGateUI();
         updateBadgeAndStats();
         renderRecordsTable();
-        showToast('Admin authenticated. Access granted to Depositor Registry & Excel Export.');
+        fetchRecordsFromGoogleSheet(false);
+        showToast('Admin authenticated. Syncing live records from Google Sheet...');
       } else {
         errorEl.classList.remove('hidden');
         showToast('Invalid Admin User ID or Password.', 'error');
@@ -1250,13 +1335,42 @@ function doPost(e) {
       updateBadgeAndStats();
       if (isAdminSessionActive()) {
         renderRecordsTable();
+        fetchRecordsFromGoogleSheet(false);
       }
 
       const savedWebhook = localStorage.getItem(WEBHOOK_KEY) || DEFAULT_WEBHOOK_URL;
       document.getElementById('webhookUrlInput').value = savedWebhook;
     });
 
-    // Signature Pad & Scanned Signature Functions
+    function setDefaultDates() {
+      const declDateEl = document.getElementById('declDate');
+      if (declDateEl && !declDateEl.value) {
+        const today = new Date();
+        const yyyy = today.getFullYear();
+        const mm = String(today.getMonth() + 1).padStart(2, '0');
+        const dd = String(today.getDate()).padStart(2, '0');
+        declDateEl.value = `${yyyy}-${mm}-${dd}`;
+      }
+    }
+
+    function loadRecords() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            records = parsed;
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn('Could not load saved records:', e);
+      }
+      records = [...SAMPLE_RECORDS];
+      saveRecords();
+    }
+
+    // ==================== SIGNATURE PAD & SCANNED UPLOAD HANDLERS ====================
     function initSignatureCanvas() {
       const canvas = document.getElementById('signatureCanvas');
       if (!canvas) return;
@@ -1264,45 +1378,45 @@ function doPost(e) {
 
       function resizeCanvas() {
         const rect = canvas.getBoundingClientRect();
-        if (rect.width === 0) return;
-        const snapshot = hasDrawnSignature ? canvas.toDataURL('image/png') : null;
-        canvas.width = rect.width;
-        canvas.height = rect.height;
-        ctx.lineWidth = 2.2;
+        if (rect.width === 0 || rect.height === 0) return;
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.scale(dpr, dpr);
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.strokeStyle = '#0F2342';
-        if (snapshot) {
-          const img = new Image();
-          img.onload = () => ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          img.src = snapshot;
-        }
+        ctx.lineWidth = 2.2;
       }
 
       resizeCanvas();
-      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('resize', () => {
+        if (!hasDrawnSignature) resizeCanvas();
+      });
 
-      function getPos(e) {
+      function getCoords(evt) {
         const rect = canvas.getBoundingClientRect();
-        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+        const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
         return { x: clientX - rect.left, y: clientY - rect.top };
       }
 
-      function startDraw(e) {
+      function startDraw(evt) {
+        evt.preventDefault();
         isDrawingSig = true;
-        hasDrawnSignature = true;
-        document.getElementById('sigCanvasPlaceholder').classList.add('hidden');
-        const pos = getPos(e);
+        const { x, y } = getCoords(evt);
         ctx.beginPath();
-        ctx.moveTo(pos.x, pos.y);
+        ctx.moveTo(x, y);
+        hasDrawnSignature = true;
+        const ph = document.getElementById('sigCanvasPlaceholder');
+        if (ph) ph.classList.add('hidden');
       }
 
-      function moveDraw(e) {
+      function moveDraw(evt) {
         if (!isDrawingSig) return;
-        if (e.cancelable) e.preventDefault();
-        const pos = getPos(e);
-        ctx.lineTo(pos.x, pos.y);
+        evt.preventDefault();
+        const { x, y } = getCoords(evt);
+        ctx.lineTo(x, y);
         ctx.stroke();
       }
 
@@ -1313,6 +1427,7 @@ function doPost(e) {
       canvas.addEventListener('mousedown', startDraw);
       canvas.addEventListener('mousemove', moveDraw);
       window.addEventListener('mouseup', endDraw);
+
       canvas.addEventListener('touchstart', startDraw, { passive: false });
       canvas.addEventListener('touchmove', moveDraw, { passive: false });
       canvas.addEventListener('touchend', endDraw);
@@ -1320,34 +1435,22 @@ function doPost(e) {
 
     function switchSignatureMode(mode) {
       signatureMode = mode;
-      const drawPanel = document.getElementById('sig-draw-panel');
-      const uploadPanel = document.getElementById('sig-upload-panel');
       const drawBtn = document.getElementById('sig-mode-draw-btn');
       const uploadBtn = document.getElementById('sig-mode-upload-btn');
+      const drawPanel = document.getElementById('sig-draw-panel');
+      const uploadPanel = document.getElementById('sig-upload-panel');
 
       if (mode === 'draw') {
-        drawPanel.classList.remove('hidden');
-        uploadPanel.classList.add('hidden');
         drawBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-navy-900 text-white shadow-xs transition';
         uploadBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:text-navy-900 transition';
-        const canvas = document.getElementById('signatureCanvas');
-        const rect = canvas.getBoundingClientRect();
-        if (rect.width > 0 && canvas.width !== rect.width) {
-          canvas.width = rect.width;
-          canvas.height = rect.height;
-          const ctx = canvas.getContext('2d');
-          ctx.lineWidth = 2.2;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.strokeStyle = '#0F2342';
-        }
+        drawPanel.classList.remove('hidden');
+        uploadPanel.classList.add('hidden');
       } else {
-        drawPanel.classList.add('hidden');
-        uploadPanel.classList.remove('hidden');
         uploadBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-navy-900 text-white shadow-xs transition';
         drawBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:text-navy-900 transition';
+        uploadPanel.classList.remove('hidden');
+        drawPanel.classList.add('hidden');
       }
-      lucide.createIcons();
     }
 
     function clearSignatureCanvas() {
@@ -1356,25 +1459,25 @@ function doPost(e) {
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       hasDrawnSignature = false;
-      document.getElementById('sigCanvasPlaceholder').classList.remove('hidden');
+      const ph = document.getElementById('sigCanvasPlaceholder');
+      if (ph) ph.classList.remove('hidden');
     }
 
     function handleScannedSignatureUpload(event) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
       if (!file.type.startsWith('image/')) {
-        showToast('Please select a valid image file (PNG, JPG, WEBP) for signature.', 'error');
+        showToast('Please select a valid image file (PNG, JPG, WEBP) for your signature.', 'error');
         return;
       }
+      uploadedSignatureFileName = file.name;
+      document.getElementById('scannedSigFileName').textContent = file.name;
 
       const reader = new FileReader();
       reader.onload = function (e) {
         uploadedSignatureDataUrl = e.target.result;
-        uploadedSignatureFileName = file.name;
-        document.getElementById('scannedSigFileName').textContent = file.name;
         document.getElementById('scannedSigPreviewImg').src = uploadedSignatureDataUrl;
         document.getElementById('scannedSigPreviewBox').classList.remove('hidden');
-        showToast('Scanned signature attached.', 'info');
       };
       reader.readAsDataURL(file);
     }
@@ -1382,47 +1485,130 @@ function doPost(e) {
     function clearScannedSignature() {
       uploadedSignatureDataUrl = null;
       uploadedSignatureFileName = '';
-      document.getElementById('scannedSigInput').value = '';
+      const input = document.getElementById('scannedSigInput');
+      if (input) input.value = '';
       document.getElementById('scannedSigFileName').textContent = 'No file selected';
       document.getElementById('scannedSigPreviewBox').classList.add('hidden');
+      document.getElementById('scannedSigPreviewImg').src = '';
     }
 
     function getSignatureCapture() {
-      if (signatureMode === 'draw' && hasDrawnSignature) {
+      if (signatureMode === 'draw') {
+        if (!hasDrawnSignature) return null;
         const canvas = document.getElementById('signatureCanvas');
         return {
           mode: 'Drawn on Pad',
           dataUrl: canvas.toDataURL('image/png'),
-          fileName: 'Drawn_Signature.png'
+          fileName: 'Applicant_Signature_Drawn.png'
         };
-      }
-      if (signatureMode === 'upload' && uploadedSignatureDataUrl) {
+      } else {
+        if (!uploadedSignatureDataUrl) return null;
         return {
-          mode: 'Scanned Upload',
+          mode: 'Uploaded Scan',
           dataUrl: uploadedSignatureDataUrl,
-          fileName: uploadedSignatureFileName
+          fileName: uploadedSignatureFileName || 'Applicant_Signature_Scan.png'
         };
       }
-      return null;
     }
 
-    function setDefaultDates() {
-      const today = new Date().toISOString().split('T')[0];
-      document.getElementById('declDate').value = today;
+    function getActiveWebhookUrl() {
+      const customWebhook = localStorage.getItem(WEBHOOK_KEY);
+      return (customWebhook && customWebhook.startsWith('https://script.google.com/'))
+        ? customWebhook
+        : DEFAULT_WEBHOOK_URL;
     }
 
-    function loadRecords() {
+    async function fetchRecordsFromGoogleSheet(showFeedback = true) {
+      const webhookUrl = getActiveWebhookUrl();
+      if (!webhookUrl) return;
+
+      const syncBtn = document.getElementById('sync-sheet-btn');
+      const syncIcon = document.getElementById('sync-sheet-icon');
+      const syncLabel = document.getElementById('sync-sheet-label');
+      const statusBanner = document.getElementById('sheet-sync-status');
+
+      if (syncBtn) syncBtn.disabled = true;
+      if (syncIcon) syncIcon.classList.add('animate-spin');
+      if (syncLabel) syncLabel.textContent = 'Syncing Sheet...';
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 12000);
+
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          records = JSON.parse(raw);
-        } else {
-          records = [...SAMPLE_RECORDS];
+        const separator = webhookUrl.includes('?') ? '&' : '?';
+        const response = await fetch(`${webhookUrl}${separator}action=getRecords&t=${Date.now()}`, {
+          method: 'GET',
+          redirect: 'follow',
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+
+        const rawText = await response.text();
+        let parsed;
+        try {
+          parsed = JSON.parse(rawText);
+        } catch (parseErr) {
+          if (statusBanner) {
+            statusBanner.innerHTML = `<span class="text-amber-800 font-bold">Action Needed:</span> The endpoint returned non-JSON text (<code>${escapeHtml(rawText.slice(0, 60))}...</code>). Click <strong>Two-Way Sheet Script</strong> above, deploy a <strong>New deployment</strong>, and paste your new <code>/exec</code> URL there.`;
+          }
+          if (showFeedback) {
+            showToast('Endpoint still serving old response. Click "Two-Way Sheet Script" to paste your newly deployed /exec URL.', 'error');
+          }
+          return;
+        }
+
+        if (parsed && parsed.status === 'success' && Array.isArray(parsed.records)) {
+          const localByKey = new Map();
+          records.forEach(r => {
+            if (!r.isSample) {
+              const key = `${(r.depositorName || '').toLowerCase()}|${r.mobile || ''}|${r.submittedAt || ''}`;
+              localByKey.set(key, r);
+            }
+          });
+
+          const sheetRecords = parsed.records.map((sr, idx) => {
+            const key = `${(sr.depositorName || '').toLowerCase()}|${sr.mobile || ''}|${sr.submittedAt || ''}`;
+            const localMatch = localByKey.get(key);
+            return {
+              ...sr,
+              id: localMatch ? localMatch.id : `GSHEET-ROW-${sr.sheetRow || (idx + 2)}`,
+              isSample: false,
+              fromGoogleSheet: true,
+              documents: localMatch && Array.isArray(localMatch.documents) ? localMatch.documents : [],
+              signatureMode: localMatch ? localMatch.signatureMode : 'Google Sheet Entry',
+              signatureDataUrl: localMatch ? localMatch.signatureDataUrl : null,
+              signatureFileName: localMatch ? localMatch.signatureFileName : '',
+              officeStatus: sr.officeStatus || 'Pending'
+            };
+          }).reverse();
+
+          const sampleRecords = records.filter(r => r.isSample);
+          records = [...sheetRecords, ...sampleRecords];
           saveRecords();
+          renderRecordsTable();
+
+          const nowTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+          if (statusBanner) {
+            statusBanner.innerHTML = `<span class="text-emerald-700 font-bold">Synced with Google Sheet (${sheetRecords.length} live applications at ${nowTime}).</span> Edit Receipt No., Amount, Membership No., or Status below to update your Google Sheet automatically.`;
+          }
+          if (showFeedback) {
+            showToast(`Loaded ${sheetRecords.length} application(s) from your Google Sheet!`);
+          }
         }
       } catch (err) {
-        console.error('Error loading records:', err);
-        records = [...SAMPLE_RECORDS];
+        clearTimeout(timeoutId);
+        console.error('Failed to fetch Google Sheet records:', err);
+        const isTimeout = err && err.name === 'AbortError';
+        if (statusBanner) {
+          statusBanner.innerHTML = `<span class="text-red-700 font-bold">${isTimeout ? 'Sync timed out after 12s.' : 'Sync blocked or offline.'}</span> Click <strong>Two-Way Sheet Script</strong> to verify your Google Apps Script URL, then click <strong>Refresh from Google Sheet</strong>.`;
+        }
+        if (showFeedback) {
+          showToast(isTimeout ? 'Sync timed out after 12 seconds. Check your Apps Script deployment.' : 'Could not connect to Google Sheet. Check internet or Webhook URL.', 'error');
+        }
+      } finally {
+        if (syncBtn) syncBtn.disabled = false;
+        if (syncIcon) syncIcon.classList.remove('animate-spin');
+        if (syncLabel) syncLabel.textContent = 'Refresh from Google Sheet';
       }
     }
 
@@ -1603,6 +1789,7 @@ function doPost(e) {
         syncAdminGateUI();
         if (isAdminSessionActive()) {
           renderRecordsTable();
+          fetchRecordsFromGoogleSheet(false);
         }
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1771,10 +1958,7 @@ function doPost(e) {
       records.unshift(newRecord);
       saveRecords();
 
-      const customWebhook = localStorage.getItem(WEBHOOK_KEY);
-      const webhookUrl = (customWebhook && customWebhook.startsWith('https://script.google.com/'))
-        ? customWebhook
-        : DEFAULT_WEBHOOK_URL;
+      const webhookUrl = getActiveWebhookUrl();
 
       if (webhookUrl) {
         const webhookPayload = { ...newRecord, documents: undefined, signatureDataUrl: undefined };
@@ -1872,6 +2056,7 @@ function doPost(e) {
           <td class="py-3.5 px-4 align-top">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="font-bold text-navy-900">${escapeHtml(rec.depositorName)}</span>
+              ${rec.fromGoogleSheet ? '<span class="text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded">Google Sheet</span>' : ''}
               ${rec.isSample ? '<span class="text-[10px] font-bold uppercase bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded">Sample</span>' : ''}
             </div>
             <div class="text-xs text-slate-500 mt-0.5">S/o, W/o: ${escapeHtml(rec.fatherName)}</div>
@@ -1967,7 +2152,29 @@ function doPost(e) {
         records[idx][field] = value.trim();
         saveRecords();
         if (field === 'officeStatus') renderRecordsTable();
-        showToast('Office record updated & saved.', 'info');
+
+        const rec = records[idx];
+        const webhookUrl = getActiveWebhookUrl();
+        if (webhookUrl && !rec.isSample) {
+          fetch(webhookUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'updateOffice',
+              sheetRow: rec.sheetRow || '',
+              depositorName: rec.depositorName,
+              mobile: rec.mobile,
+              officeReceiptNo: rec.officeReceiptNo || '',
+              officeAmount: rec.officeAmount || '',
+              officeMembershipNo: rec.officeMembershipNo || '',
+              officeStatus: rec.officeStatus || 'Pending'
+            })
+          }).catch(err => console.warn('Failed to push office update to sheet:', err));
+          showToast(`Updated ${rec.depositorName} (${rec.officeStatus}) & synced to Google Sheet!`);
+        } else {
+          showToast('Local office record updated & saved.', 'info');
+        }
       }
     }
 
@@ -2241,7 +2448,9 @@ function doPost(e) {
         return;
       }
       localStorage.setItem(WEBHOOK_KEY, url);
-      showToast('Live Cloud Webhook URL saved!');
+      showToast('Live Cloud Webhook URL saved! Syncing rows now...');
+      toggleGuideModal(false);
+      fetchRecordsFromGoogleSheet(true);
     }
 
     function escapeHtml(str) {
