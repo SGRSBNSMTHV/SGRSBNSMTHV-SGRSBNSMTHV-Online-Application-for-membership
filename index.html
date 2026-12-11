@@ -941,45 +941,102 @@ function doGet(e) {
 
   if (action === "getRecords") {
     var lastRow = sheet.getLastRow();
-    if (lastRow <= 1) {
+    var lastCol = sheet.getLastColumn();
+    if (lastRow <= 1 || lastCol === 0) {
       return ContentService.createTextOutput(JSON.stringify({ status: "success", records: [] }))
         .setMimeType(ContentService.MimeType.JSON);
     }
-    var values = sheet.getRange(2, 1, lastRow - 1, HEADERS.length).getDisplayValues();
+
+    // Read header row dynamically so column order never shifts data
+    var sheetHeaders = sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0].map(function(h) {
+      return String(h || "").trim().toLowerCase();
+    });
+
+    function findCol(keywords) {
+      for (var k = 0; k < keywords.length; k++) {
+        var kw = keywords[k].toLowerCase();
+        for (var c = 0; c < sheetHeaders.length; c++) {
+          if (sheetHeaders[c] === kw || sheetHeaders[c].indexOf(kw) !== -1) {
+            return c;
+          }
+        }
+      }
+      return -1;
+    }
+
+    var colMap = {
+      submittedAt: findCol(["submitted at", "timestamp", "entry date"]),
+      depositorName: findCol(["depositor name", "name of depositor"]),
+      fatherName: findCol(["father name", "father's", "husband"]),
+      dob: findCol(["dob", "date of birth"]),
+      age: findCol(["age"]),
+      statusCategory: findCol(["status category"]),
+      postalAddress: findCol(["postal address", "address"]),
+      landline: findCol(["landline"]),
+      mobile: findCol(["mobile"]),
+      email: findCol(["email"]),
+      occupationType: findCol(["occupation category"]),
+      occupationDetails: findCol(["occupation / dept", "occupation details", "post details"]),
+      partAAssistance: findCol(["5. assistance", "service to association"]),
+      accountTypes: findCol(["sgrb account types", "account types"]),
+      uploadedDocTypes: findCol(["uploaded document categories"]),
+      uploadedDocNames: findCol(["uploaded file names"]),
+      businessNature: findCol(["nature of business"]),
+      businessAssist: findCol(["business assistance"]),
+      professionSpec: findCol(["professional specialization"]),
+      professionExperienceAssist: findCol(["professional experience assistance"]),
+      infraOffice: findCol(["space for running office"]),
+      infraMeeting: findCol(["space for conducting meetings"]),
+      infraVehicleFull: findCol(["vehicle support"]),
+      membershipType: findCol(["membership type"]),
+      declPlace: findCol(["declaration - place", "place"]),
+      declDate: findCol(["declaration - date"]),
+      signatureName: findCol(["digital signature", "signature"]),
+      officeReceiptNo: findCol(["receipt no"]),
+      officeAmount: findCol(["amount"]),
+      officeMembershipNo: findCol(["membership no"]),
+      officeStatus: findCol(["office use - status"])
+    };
+
+    var values = sheet.getRange(2, 1, lastRow - 1, lastCol).getDisplayValues();
     var records = values.map(function(row, idx) {
+      function val(key, fallbackIdx) {
+        var cIdx = colMap[key] !== -1 ? colMap[key] : fallbackIdx;
+        return (cIdx >= 0 && cIdx < row.length) ? row[cIdx] : "";
+      }
       return {
         sheetRow: idx + 2,
-        submittedAt: row[0],
-        depositorName: row[1],
-        fatherName: row[2],
-        dob: row[3],
-        age: row[4],
-        statusCategory: row[5],
-        postalAddress: row[6],
-        landline: row[7],
-        mobile: row[8],
-        email: row[9],
-        occupationType: row[10],
-        occupationDetails: row[11],
-        partAAssistance: row[12],
-        accountTypes: row[13],
-        uploadedDocTypes: row[14],
-        uploadedDocNames: row[15],
-        businessNature: row[16],
-        businessAssist: row[17],
-        professionSpec: row[18],
-        professionExperienceAssist: row[19],
-        infraOffice: row[20],
-        infraMeeting: row[21],
-        infraVehicleFull: row[22],
-        membershipType: row[23],
-        declPlace: row[24],
-        declDate: row[25],
-        signatureName: row[26],
-        officeReceiptNo: row[27],
-        officeAmount: row[28],
-        officeMembershipNo: row[29],
-        officeStatus: row[30] || "Pending"
+        submittedAt: val("submittedAt", 0),
+        depositorName: val("depositorName", 1),
+        fatherName: val("fatherName", 2),
+        dob: val("dob", 3),
+        age: val("age", 4),
+        statusCategory: val("statusCategory", 5),
+        postalAddress: val("postalAddress", 6),
+        landline: val("landline", 7),
+        mobile: val("mobile", 8),
+        email: val("email", 9),
+        occupationType: val("occupationType", 10),
+        occupationDetails: val("occupationDetails", 11),
+        partAAssistance: val("partAAssistance", 12),
+        accountTypes: val("accountTypes", 13),
+        uploadedDocTypes: val("uploadedDocTypes", 14),
+        uploadedDocNames: val("uploadedDocNames", 15),
+        businessNature: val("businessNature", 16),
+        businessAssist: val("businessAssist", 17),
+        professionSpec: val("professionSpec", 18),
+        professionExperienceAssist: val("professionExperienceAssist", 19),
+        infraOffice: val("infraOffice", 20),
+        infraMeeting: val("infraMeeting", 21),
+        infraVehicleFull: val("infraVehicleFull", 22),
+        membershipType: val("membershipType", 23),
+        declPlace: val("declPlace", 24),
+        declDate: val("declDate", 25),
+        signatureName: val("signatureName", 26),
+        officeReceiptNo: val("officeReceiptNo", 27),
+        officeAmount: val("officeAmount", 28),
+        officeMembershipNo: val("officeMembershipNo", 29),
+        officeStatus: val("officeStatus", 30) || "Pending"
       };
     });
     return ContentService.createTextOutput(JSON.stringify({ status: "success", records: records }))
@@ -992,15 +1049,34 @@ function doGet(e) {
 function doPost(e) {
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
   var data = JSON.parse(e.postData.contents);
+  var lastCol = Math.max(sheet.getLastColumn(), HEADERS.length);
+  var sheetHeaders = sheet.getLastRow() > 0
+    ? sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0].map(function(h) { return String(h || "").trim().toLowerCase(); })
+    : [];
+
+  function findColIndex(keywords, fallback1Based) {
+    for (var k = 0; k < keywords.length; k++) {
+      var kw = keywords[k].toLowerCase();
+      for (var c = 0; c < sheetHeaders.length; c++) {
+        if (sheetHeaders[c] === kw || sheetHeaders[c].indexOf(kw) !== -1) {
+          return c + 1;
+        }
+      }
+    }
+    return fallback1Based;
+  }
 
   if (data.action === "updateOffice") {
     var targetRow = Number(data.sheetRow);
+    var nameCol = findColIndex(["depositor name", "name of depositor"], 2);
+    var mobileCol = findColIndex(["mobile"], 9);
+
     if (!targetRow || targetRow < 2) {
       var lastR = sheet.getLastRow();
       if (lastR >= 2) {
-        var lookup = sheet.getRange(2, 1, lastR - 1, 9).getDisplayValues();
+        var lookup = sheet.getRange(2, 1, lastR - 1, lastCol).getDisplayValues();
         for (var i = 0; i < lookup.length; i++) {
-          if (lookup[i][1] === data.depositorName && lookup[i][8] === data.mobile) {
+          if (lookup[i][nameCol - 1] === data.depositorName && lookup[i][mobileCol - 1] === data.mobile) {
             targetRow = i + 2;
             break;
           }
@@ -1008,12 +1084,10 @@ function doPost(e) {
       }
     }
     if (targetRow >= 2 && targetRow <= sheet.getLastRow()) {
-      sheet.getRange(targetRow, 28, 1, 4).setValues([[
-        data.officeReceiptNo || "",
-        data.officeAmount || "",
-        data.officeMembershipNo || "",
-        data.officeStatus || "Pending"
-      ]]);
+      sheet.getRange(targetRow, findColIndex(["receipt no"], 28)).setValue(data.officeReceiptNo || "");
+      sheet.getRange(targetRow, findColIndex(["amount"], 29)).setValue(data.officeAmount || "");
+      sheet.getRange(targetRow, findColIndex(["membership no"], 30)).setValue(data.officeMembershipNo || "");
+      sheet.getRange(targetRow, findColIndex(["office use - status"], 31)).setValue(data.officeStatus || "Pending");
       return ContentService.createTextOutput(JSON.stringify({ status: "updated", sheetRow: targetRow }))
         .setMimeType(ContentService.MimeType.JSON);
     }
@@ -1674,20 +1748,67 @@ function doPost(e) {
           data = JSON.parse(rawText);
         } catch (parseErr) {
           if (statusEl) {
-            statusEl.innerHTML = `<span class="text-red-700 font-bold">Endpoint still serving old response. Click "Two-Way Sheet Script" to paste your newly deployed /exec URL.</span>`;
+            statusEl.innerHTML = `<span class="text-red-700 font-bold">Endpoint still serving old response. Paste your newly deployed /exec URL in the popup box to sync.</span>`;
           }
           if (showFeedback) {
-            showToast('Endpoint still serving old response. Paste your new /exec URL in Two-Way Sheet Script.', 'error');
+            showToast('Endpoint still serving old response. Paste your new /exec URL below and click Save & Sync Now.', 'error');
+            toggleGuideModal(true);
+            const urlBox = document.getElementById('webhookUrlInput');
+            if (urlBox) {
+              urlBox.value = '';
+              urlBox.focus();
+            }
           }
           return;
         }
 
         if (data && data.status === 'success' && Array.isArray(data.records)) {
-          const sheetRecords = data.records.map((r, i) => ({
-            ...r,
-            id: `SHEET-${r.sheetRow || (i + 2)}`,
-            source: 'Google Sheet'
-          }));
+          // Client-side safeguard: detect if old Apps Script shifted columns by 1 (date in depositorName)
+          const datePattern = /^(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2})/;
+          const sheetRecords = data.records.map((r, i) => {
+            let fixed = { ...r };
+            if (datePattern.test(String(fixed.depositorName || '').trim()) && fixed.fatherName) {
+              fixed = {
+                ...fixed,
+                submittedAt: fixed.depositorName,
+                depositorName: fixed.fatherName,
+                fatherName: fixed.dob,
+                dob: fixed.age,
+                age: fixed.statusCategory,
+                statusCategory: fixed.postalAddress,
+                postalAddress: fixed.landline,
+                landline: fixed.mobile,
+                mobile: fixed.email,
+                email: fixed.occupationType,
+                occupationType: fixed.occupationDetails,
+                occupationDetails: fixed.partAAssistance,
+                partAAssistance: fixed.accountTypes,
+                accountTypes: fixed.uploadedDocTypes,
+                uploadedDocTypes: fixed.uploadedDocNames,
+                uploadedDocNames: fixed.businessNature,
+                businessNature: fixed.businessAssist,
+                businessAssist: fixed.professionSpec,
+                professionSpec: fixed.professionExperienceAssist,
+                professionExperienceAssist: fixed.infraOffice,
+                infraOffice: fixed.infraMeeting,
+                infraMeeting: fixed.infraVehicleFull,
+                infraVehicleFull: fixed.membershipType,
+                membershipType: fixed.declPlace,
+                declPlace: fixed.declDate,
+                declDate: fixed.signatureName,
+                signatureName: fixed.officeReceiptNo,
+                officeReceiptNo: fixed.officeAmount,
+                officeAmount: fixed.officeMembershipNo,
+                officeMembershipNo: fixed.officeStatus,
+                officeStatus: 'Pending'
+              };
+            }
+            return {
+              ...fixed,
+              id: `SHEET-${fixed.sheetRow || (i + 2)}`,
+              source: 'Google Sheet'
+            };
+          });
           records = sheetRecords;
           saveRecords();
           renderRecordsTable();
