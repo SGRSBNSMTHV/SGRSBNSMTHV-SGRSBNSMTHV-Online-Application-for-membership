@@ -48,7 +48,7 @@
 
   <!-- Official Institutional Header -->
   <header class="bg-navy-900 text-white shadow-lg border-b-4 border-saffron-500">
-    <div class="max-w-6xl mx-auto px-4 py-6 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8">
       <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-navy-700 pb-4 mb-4">
         <div class="inline-flex items-center gap-2 bg-navy-800 px-3 py-1.5 rounded-lg border border-navy-700 w-fit">
           <i data-lucide="shield-check" class="w-4 h-4 text-saffron-500"></i>
@@ -80,7 +80,7 @@
 
   <!-- Navigation Tabs -->
   <nav class="bg-white shadow-sm sticky top-0 z-30 border-b border-slate-200">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between py-2 sm:py-0 gap-2">
         <div class="flex space-x-2">
           <button id="tab-form-btn" onclick="switchTab('form')" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-3.5 border-b-2 border-navy-900 text-navy-900 font-semibold text-sm transition-colors">
@@ -110,10 +110,10 @@
   </nav>
 
   <!-- Main Content Container -->
-  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-8 sm:px-6 lg:px-8">
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-8 sm:px-6 lg:px-8">
 
     <!-- ==================== VIEW 1: MEMBER APPLICATION FORM ==================== -->
-    <section id="view-form" class="space-y-8">
+    <section id="view-form" class="max-w-5xl mx-auto space-y-8">
       <!-- Form Banner -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -149,6 +149,7 @@
                     1(a) Name of Depositor <span class="text-red-600">*</span>
                   </label>
                   <input type="text" id="depositorName" required placeholder="Enter full name as per bank records"
+                    onblur="checkExistingMembershipInSheet()"
                     class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none transition">
                 </div>
 
@@ -229,7 +230,7 @@
                         (2) Mobile <span class="text-red-600">*</span>
                       </label>
                       <input type="tel" id="mobile" required maxlength="10" pattern="[0-9]{10}" placeholder="10-digit mobile number"
-                        oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)"
+                        oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10); if(this.value.length === 10) checkExistingMembershipInSheet();"
                         class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none transition">
                     </div>
 
@@ -237,6 +238,25 @@
                       <label for="email" class="block text-sm font-semibold text-slate-700 mb-1.5">(3) Email</label>
                       <input type="email" id="email" placeholder="example@email.com"
                         class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none transition">
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Live Duplicate Membership Alert Banner -->
+                <div id="duplicate-member-banner" class="hidden rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 shadow-xs">
+                  <div class="flex items-start gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-amber-400 text-navy-900 flex items-center justify-center shrink-0 font-extrabold text-base">!</div>
+                    <div class="flex-1 min-w-0">
+                      <h5 class="text-sm font-extrabold text-amber-950">Existing Membership Application Found in Registry!</h5>
+                      <p id="duplicate-member-details" class="text-xs text-amber-900 mt-1 leading-relaxed"></p>
+                      <div class="mt-2.5 flex flex-wrap items-center gap-2">
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-[11px] font-bold text-navy-900">
+                          No need to submit again — your details are already recorded.
+                        </span>
+                        <button type="button" onclick="acknowledgeDuplicateOverride()" class="text-[11px] font-semibold text-amber-900 underline hover:text-navy-900">
+                          Update existing record anyway
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -833,6 +853,8 @@
           <div class="flex flex-wrap items-center justify-between gap-2 mt-3 pt-3 border-t border-slate-100 text-xs">
             <span id="sheet-sync-status" class="text-slate-600 font-medium">Tip: Changing Receipt No., Amount, Membership No., or Status below automatically updates your Google Sheet row.</span>
             <div class="flex items-center gap-3">
+              <button type="button" id="dedupe-btn" onclick="deduplicateRecords()" class="text-indigo-700 hover:text-indigo-900 font-semibold underline">Remove / Merge Duplicates (<span id="duplicate-count-label">0</span>)</button>
+              <button type="button" onclick="cleanupDuplicatesInGoogleSheet()" class="text-emerald-700 hover:text-emerald-900 font-semibold underline">Clean Duplicates in Google Sheet</button>
               <button type="button" onclick="clearSampleRecords()" class="text-amber-700 hover:text-amber-900 font-semibold underline">Clear Sample Records Only</button>
               <button type="button" onclick="switchTab('form')" class="text-navy-700 hover:text-navy-900 font-semibold">+ Add New Member</button>
             </div>
@@ -842,40 +864,40 @@
         <!-- Data Table Container -->
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
           <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
+            <table class="w-full min-w-[1120px] text-left border-collapse">
               <thead>
-                <tr class="bg-navy-900 text-white text-xs uppercase tracking-wider">
-                  <th class="py-3.5 px-4 font-semibold">Depositor &amp; Father's Name</th>
-                  <th class="py-3.5 px-4 font-semibold">Contact &amp; Age/Status</th>
-                  <th class="py-3.5 px-4 font-semibold">SGRB Accounts &amp; Docs</th>
-                  <th class="py-3.5 px-4 font-semibold">Occupation &amp; Expertise</th>
-                  <th class="py-3.5 px-4 font-semibold bg-navy-800">Receipt No.</th>
-                  <th class="py-3.5 px-4 font-semibold bg-navy-800">Amount (₹)</th>
-                  <th class="py-3.5 px-4 font-semibold bg-navy-800">Membership No.</th>
-                  <th class="py-3.5 px-4 font-semibold bg-navy-800">Status</th>
-                  <th class="py-3.5 px-4 font-semibold text-center">Actions</th>
+                <tr class="bg-navy-900 text-white text-[11px] uppercase tracking-wider">
+                  <th class="py-3.5 px-4 font-semibold w-[19%]">Depositor &amp; Father's Name</th>
+                  <th class="py-3.5 px-4 font-semibold w-[16%]">Contact &amp; Age/Status</th>
+                  <th class="py-3.5 px-4 font-semibold w-[15%]">SGRB Accounts &amp; Docs</th>
+                  <th class="py-3.5 px-4 font-semibold w-[15%]">Occupation &amp; Expertise</th>
+                  <th class="py-3.5 px-3 font-semibold bg-navy-800 w-[9%]">Receipt No.</th>
+                  <th class="py-3.5 px-3 font-semibold bg-navy-800 w-[8%]">Amount (₹)</th>
+                  <th class="py-3.5 px-3 font-semibold bg-navy-800 w-[9%]">Membership No.</th>
+                  <th class="py-3.5 px-3 font-semibold bg-navy-800 w-[5%]">Status</th>
+                  <th class="py-3.5 px-3 font-semibold text-center w-[4%]">Actions</th>
                 </tr>
               </thead>
               <tbody id="records-tbody" class="divide-y divide-slate-200 text-sm">
                 <!-- Rows dynamically populated -->
               </tbody>
             </table>
-          </div>
-          <div id="empty-state" class="hidden p-12 text-center">
-            <i data-lucide="folder-open" class="w-12 h-12 text-slate-300 mx-auto mb-3"></i>
-            <h3 class="text-base font-bold text-slate-700">No Matching Depositor Records Found</h3>
-            <p class="text-sm text-slate-500 mt-1">Adjust your search filters or submit a new application form.</p>
-          </div>
+        <!-- Submit Action Bar -->
+        <div class="flex flex-col sm:flex-row items-center justify-end gap-4 pt-2">
+          <button type="submit" id="submit-application-btn" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-navy-900 hover:bg-navy-800 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold px-8 py-3.5 rounded-xl shadow-md hover:shadow-lg transition text-base">
+            <i data-lucide="check-circle-2" class="w-5 h-5 text-saffron-500"></i>
+            <span id="submit-application-label">Submit &amp; Save to Registry</span>
+          </button>
         </div>
 
-      </div> <!-- End Protected Admin Content -->
+      </form>
     </section>
 
   </main>
 
   <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-5 mt-12">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
       <p>© Sri Guru Raghavendra Sahakara Bank Sherudaarara Matthu Tevanidaarara Hitarakshana Vedike (Reg: DRB4/SOR/157/2021-22)</p>
       <p>Yeshwanthapura, Bangalore 560022</p>
     </div>
@@ -939,6 +961,75 @@ function doGet(e) {
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
   var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : "";
 
+  if (action === "checkDuplicate") {
+    var lastRowDup = sheet.getLastRow();
+    var lastColDup = sheet.getLastColumn();
+    if (lastRowDup <= 1 || lastColDup === 0) {
+      return ContentService.createTextOutput(JSON.stringify({ status: "success", exists: false }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    var qName = String((e && e.parameter && e.parameter.name) || "").trim().toLowerCase().replace(/\s+/g, " ");
+    var qMobile = String((e && e.parameter && e.parameter.mobile) || "").replace(/\D/g, "").slice(-10);
+    var hdrs = sheet.getRange(1, 1, 1, lastColDup).getDisplayValues()[0].map(function(h) {
+      return String(h || "").trim().toLowerCase();
+    });
+
+    function colIdx(keys, fb) {
+      for (var k = 0; k < keys.length; k++) {
+        for (var c = 0; c < hdrs.length; c++) {
+          if (hdrs[c] === keys[k] || hdrs[c].indexOf(keys[k]) !== -1) return c;
+        }
+      }
+      return fb;
+    }
+
+    var cSub = colIdx(["submitted at", "timestamp"], 0);
+    var cName = colIdx(["depositor name", "name of depositor"], 1);
+    var cFather = colIdx(["father name", "father's"], 2);
+    var cMob = colIdx(["mobile"], 8);
+    var cMemType = colIdx(["membership type"], 23);
+    var cRec = colIdx(["office use - fee paid receipt", "receipt no"], 27);
+    var cMemNo = colIdx(["office use - membership no", "membership no"], 29);
+    var cStat = colIdx(["office use - status"], 30);
+
+    var allRows = sheet.getRange(2, 1, lastRowDup - 1, lastColDup).getDisplayValues();
+    var bestMatch = null;
+    var matchCount = 0;
+
+    for (var i = 0; i < allRows.length; i++) {
+      var rName = String(allRows[i][cName] || "").trim().toLowerCase().replace(/\s+/g, " ");
+      var rMob = String(allRows[i][cMob] || "").replace(/\D/g, "").slice(-10);
+      var mobileMatches = qMobile && qMobile.length === 10 && rMob === qMobile;
+      var nameMatches = qName && qName.length >= 3 && rName === qName;
+
+      if ((mobileMatches && (!qName || nameMatches)) || (mobileMatches && qName.length < 3)) {
+        matchCount++;
+        var st = allRows[i][cStat] || "Pending";
+        if (!bestMatch || st === "Active" || st === "Approved") {
+          bestMatch = {
+            sheetRow: i + 2,
+            submittedAt: allRows[i][cSub] || "",
+            depositorName: allRows[i][cName] || "",
+            fatherName: allRows[i][cFather] || "",
+            mobile: allRows[i][cMob] || "",
+            membershipType: allRows[i][cMemType] || "",
+            officeReceiptNo: allRows[i][cRec] || "",
+            officeMembershipNo: allRows[i][cMemNo] || "",
+            officeStatus: st
+          };
+        }
+      }
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({
+      status: "success",
+      exists: Boolean(bestMatch),
+      matchCount: matchCount,
+      record: bestMatch
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
   if (action === "getRecords") {
     var lastRow = sheet.getLastRow();
     var lastCol = sheet.getLastColumn();
@@ -947,7 +1038,6 @@ function doGet(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
-    // Read header row dynamically so column order never shifts data
     var sheetHeaders = sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0].map(function(h) {
       return String(h || "").trim().toLowerCase();
     });
@@ -992,9 +1082,9 @@ function doGet(e) {
       declPlace: findCol(["declaration - place", "place"]),
       declDate: findCol(["declaration - date"]),
       signatureName: findCol(["digital signature", "signature"]),
-      officeReceiptNo: findCol(["receipt no"]),
-      officeAmount: findCol(["amount"]),
-      officeMembershipNo: findCol(["membership no"]),
+      officeReceiptNo: findCol(["office use - fee paid receipt", "receipt no"]),
+      officeAmount: findCol(["office use - amount", "amount (inr)", "amount"]),
+      officeMembershipNo: findCol(["office use - membership no", "membership no"]),
       officeStatus: findCol(["office use - status"])
     };
 
@@ -1070,24 +1160,62 @@ function doPost(e) {
     var targetRow = Number(data.sheetRow);
     var nameCol = findColIndex(["depositor name", "name of depositor"], 2);
     var mobileCol = findColIndex(["mobile"], 9);
+    var submittedCol = findColIndex(["submitted at", "timestamp", "entry date"], 1);
+    var lastR = sheet.getLastRow();
 
-    if (!targetRow || targetRow < 2) {
-      var lastR = sheet.getLastRow();
-      if (lastR >= 2) {
-        var lookup = sheet.getRange(2, 1, lastR - 1, lastCol).getDisplayValues();
+    if (lastR >= 2) {
+      var lookup = sheet.getRange(2, 1, lastR - 1, lastCol).getDisplayValues();
+      var cleanName = String(data.depositorName || "").trim().toLowerCase();
+      var cleanMobile = String(data.mobile || "").replace(/\D/g, "").slice(-10);
+      var cleanSubmitted = String(data.submittedAt || "").trim();
+
+      // Verify targetRow matches depositor; otherwise locate the exact matching row
+      var rowValid = false;
+      if (targetRow >= 2 && targetRow <= lastR) {
+        var rIdx = targetRow - 2;
+        var rowMobile = String(lookup[rIdx][mobileCol - 1] || "").replace(/\D/g, "").slice(-10);
+        var rowName = String(lookup[rIdx][nameCol - 1] || "").trim().toLowerCase();
+        if ((cleanMobile && rowMobile === cleanMobile) || (cleanName && rowName === cleanName)) {
+          rowValid = true;
+        }
+      }
+
+      if (!rowValid) {
+        targetRow = 0;
         for (var i = 0; i < lookup.length; i++) {
-          if (lookup[i][nameCol - 1] === data.depositorName && lookup[i][mobileCol - 1] === data.mobile) {
+          var lName = String(lookup[i][nameCol - 1] || "").trim().toLowerCase();
+          var lMobile = String(lookup[i][mobileCol - 1] || "").replace(/\D/g, "").slice(-10);
+          var lSub = String(lookup[i][submittedCol - 1] || "").trim();
+          if (cleanSubmitted && lSub === cleanSubmitted && lName === cleanName) {
+            targetRow = i + 2;
+            break;
+          }
+          if (cleanName && cleanMobile && lName === cleanName && lMobile === cleanMobile) {
             targetRow = i + 2;
             break;
           }
         }
       }
     }
+
     if (targetRow >= 2 && targetRow <= sheet.getLastRow()) {
-      sheet.getRange(targetRow, findColIndex(["receipt no"], 28)).setValue(data.officeReceiptNo || "");
-      sheet.getRange(targetRow, findColIndex(["amount"], 29)).setValue(data.officeAmount || "");
-      sheet.getRange(targetRow, findColIndex(["membership no"], 30)).setValue(data.officeMembershipNo || "");
-      sheet.getRange(targetRow, findColIndex(["office use - status"], 31)).setValue(data.officeStatus || "Pending");
+      // Ensure Office Use headers exist in Row 1 if the sheet had fewer columns
+      var receiptCol = findColIndex(["office use - fee paid receipt", "receipt no"], 28);
+      var amountCol = findColIndex(["office use - amount", "amount (inr)", "amount"], 29);
+      var memNoCol = findColIndex(["office use - membership no", "membership no"], 30);
+      var statusCol = findColIndex(["office use - status"], 31);
+
+      if (!sheet.getRange(1, receiptCol).getValue()) sheet.getRange(1, receiptCol).setValue("Office Use - Fee Paid Receipt No.");
+      if (!sheet.getRange(1, amountCol).getValue()) sheet.getRange(1, amountCol).setValue("Office Use - Amount (INR)");
+      if (!sheet.getRange(1, memNoCol).getValue()) sheet.getRange(1, memNoCol).setValue("Office Use - Membership No.");
+      if (!sheet.getRange(1, statusCol).getValue()) sheet.getRange(1, statusCol).setValue("Office Use - Status");
+
+      sheet.getRange(targetRow, receiptCol).setValue(data.officeReceiptNo || "");
+      sheet.getRange(targetRow, amountCol).setValue(data.officeAmount || "");
+      sheet.getRange(targetRow, memNoCol).setValue(data.officeMembershipNo || "");
+      sheet.getRange(targetRow, statusCol).setValue(data.officeStatus || "Pending");
+      SpreadsheetApp.flush();
+
       return ContentService.createTextOutput(JSON.stringify({ status: "updated", sheetRow: targetRow }))
         .setMimeType(ContentService.MimeType.JSON);
     }
@@ -1095,21 +1223,156 @@ function doPost(e) {
       .setMimeType(ContentService.MimeType.JSON);
   }
 
+  if (data.action === "cleanupDuplicates") {
+    var lastRowClean = sheet.getLastRow();
+    if (lastRowClean <= 2) {
+      return ContentService.createTextOutput(JSON.stringify({ status: "success", removed: 0 }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    var nColC = findColIndex(["depositor name", "name of depositor"], 2) - 1;
+    var mColC = findColIndex(["mobile"], 9) - 1;
+    var rcColC = findColIndex(["office use - fee paid receipt", "receipt no"], 28) - 1;
+    var amColC = findColIndex(["office use - amount", "amount (inr)", "amount"], 29) - 1;
+    var mnColC = findColIndex(["office use - membership no", "membership no"], 30) - 1;
+    var stColC = findColIndex(["office use - status"], 31) - 1;
+
+    var grid = sheet.getRange(2, 1, lastRowClean - 1, lastCol).getDisplayValues();
+    var seen = {};
+    var rowsToDelete = [];
+    var rank = { "Active": 3, "Approved": 2, "Pending": 1 };
+
+    for (var rIdxC = 0; rIdxC < grid.length; rIdxC++) {
+      var dName = String(grid[rIdxC][nColC] || "").trim().toLowerCase().replace(/\s+/g, " ");
+      var dMob = String(grid[rIdxC][mColC] || "").replace(/\D/g, "").slice(-10);
+      if (!dName && !dMob) continue;
+      var dKey = dName + "|" + dMob;
+
+      if (seen[dKey] === undefined) {
+        seen[dKey] = rIdxC;
+      } else {
+        var keepIdx = seen[dKey];
+        var keepRank = rank[grid[keepIdx][stColC]] || 0;
+        var currRank = rank[grid[rIdxC][stColC]] || 0;
+
+        if (currRank > keepRank) {
+          // Current duplicate row has higher approval status; copy missing fields from older row and delete older row
+          for (var c = 0; c < lastCol; c++) {
+            if (!grid[rIdxC][c] && grid[keepIdx][c]) grid[rIdxC][c] = grid[keepIdx][c];
+          }
+          sheet.getRange(rIdxC + 2, 1, 1, lastCol).setValues([grid[rIdxC]]);
+          rowsToDelete.push(keepIdx + 2);
+          seen[dKey] = rIdxC;
+        } else {
+          // Merge any missing office/form cells into kept row and delete duplicate row
+          for (var c2 = 0; c2 < lastCol; c2++) {
+            if (!grid[keepIdx][c2] && grid[rIdxC][c2]) grid[keepIdx][c2] = grid[rIdxC][c2];
+          }
+          sheet.getRange(keepIdx + 2, 1, 1, lastCol).setValues([grid[keepIdx]]);
+          rowsToDelete.push(rIdxC + 2);
+        }
+      }
+    }
+
+    // Delete duplicate rows bottom-to-top so row numbers do not shift
+    rowsToDelete.sort(function(a, b) { return b - a; });
+    for (var d = 0; d < rowsToDelete.length; d++) {
+      sheet.deleteRow(rowsToDelete[d]);
+    }
+    SpreadsheetApp.flush();
+
+    return ContentService.createTextOutput(JSON.stringify({ status: "success", removed: rowsToDelete.length }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
   if (sheet.getLastRow() === 0) {
     sheet.appendRow(HEADERS);
   }
 
-  sheet.appendRow([
-    data.submittedAt, data.depositorName, data.fatherName, data.dob, data.age,
-    data.statusCategory, data.postalAddress, data.landline, data.mobile, data.email,
-    data.occupationType, data.occupationDetails, data.partAAssistance,
-    data.accountTypes, data.uploadedDocTypes, data.uploadedDocNames,
-    data.businessNature, data.businessAssist,
-    data.professionSpec, data.professionExperienceAssist,
-    data.infraOffice, data.infraMeeting, data.infraVehicleFull,
-    data.membershipType, data.declPlace, data.declDate, data.signatureName,
-    data.officeReceiptNo, data.officeAmount, data.officeMembershipNo, data.officeStatus || "Pending"
-  ]);
+  var activeLastCol = Math.max(sheet.getLastColumn(), HEADERS.length);
+  var currentHeaders = sheet.getRange(1, 1, 1, activeLastCol).getDisplayValues()[0].map(function(h) {
+    return String(h || "").trim().toLowerCase();
+  });
+
+  // Map every incoming field directly to its matching header column in Row 1
+  var fieldMatchers = [
+    { keys: ["submitted at", "timestamp", "entry date"], val: data.submittedAt },
+    { keys: ["depositor name", "name of depositor"], val: data.depositorName },
+    { keys: ["father name", "father's", "husband"], val: data.fatherName },
+    { keys: ["dob", "date of birth"], val: data.dob },
+    { keys: ["age"], val: data.age },
+    { keys: ["status category"], val: data.statusCategory },
+    { keys: ["postal address", "address"], val: data.postalAddress },
+    { keys: ["landline"], val: data.landline },
+    { keys: ["mobile"], val: data.mobile },
+    { keys: ["email"], val: data.email },
+    { keys: ["occupation category"], val: data.occupationType },
+    { keys: ["occupation / dept", "occupation details", "post details"], val: data.occupationDetails },
+    { keys: ["5. assistance", "service to association"], val: data.partAAssistance },
+    { keys: ["sgrb account types", "account types"], val: data.accountTypes },
+    { keys: ["uploaded document categories"], val: data.uploadedDocTypes },
+    { keys: ["uploaded file names"], val: data.uploadedDocNames },
+    { keys: ["nature of business"], val: data.businessNature },
+    { keys: ["business assistance"], val: data.businessAssist },
+    { keys: ["professional specialization"], val: data.professionSpec },
+    { keys: ["professional experience assistance"], val: data.professionExperienceAssist },
+    { keys: ["space for running office"], val: data.infraOffice },
+    { keys: ["space for conducting meetings"], val: data.infraMeeting },
+    { keys: ["vehicle support"], val: data.infraVehicleFull },
+    { keys: ["membership type"], val: data.membershipType },
+    { keys: ["declaration - place", "place"], val: data.declPlace },
+    { keys: ["declaration - date"], val: data.declDate },
+    { keys: ["digital signature", "signature"], val: data.signatureName },
+    { keys: ["receipt no"], val: data.officeReceiptNo },
+    { keys: ["amount"], val: data.officeAmount },
+    { keys: ["membership no"], val: data.officeMembershipNo },
+    { keys: ["office use - status"], val: data.officeStatus || "Pending" }
+  ];
+
+  var rowToWrite = new Array(activeLastCol).fill("");
+  for (var f = 0; f < fieldMatchers.length; f++) {
+    var colPos = findColIndex(fieldMatchers[f].keys, f + 1) - 1;
+    if (colPos >= 0 && colPos < rowToWrite.length) {
+      rowToWrite[colPos] = fieldMatchers[f].val !== undefined && fieldMatchers[f].val !== null ? fieldMatchers[f].val : "";
+    }
+  }
+
+  // Deduplication check before appending: if same Depositor Name + 10-digit Mobile already exists, update existing row instead of duplicating
+  var lastRowCheck = sheet.getLastRow();
+  if (lastRowCheck >= 2) {
+    var nCol = findColIndex(["depositor name", "name of depositor"], 2);
+    var mCol = findColIndex(["mobile"], 9);
+    var stCol = findColIndex(["office use - status"], 31);
+    var rcCol = findColIndex(["office use - fee paid receipt", "receipt no"], 28);
+    var amCol = findColIndex(["office use - amount", "amount (inr)", "amount"], 29);
+    var mnCol = findColIndex(["office use - membership no", "membership no"], 30);
+
+    var existingRows = sheet.getRange(2, 1, lastRowCheck - 1, activeLastCol).getDisplayValues();
+    var incomingName = String(data.depositorName || "").trim().toLowerCase();
+    var incomingMobile = String(data.mobile || "").replace(/\D/g, "").slice(-10);
+
+    for (var r = 0; r < existingRows.length; r++) {
+      var exName = String(existingRows[r][nCol - 1] || "").trim().toLowerCase();
+      var exMobile = String(existingRows[r][mCol - 1] || "").replace(/\D/g, "").slice(-10);
+      if (incomingName && incomingMobile && exName === incomingName && exMobile === incomingMobile) {
+        var matchedRow = r + 2;
+        // Preserve already-approved Office Use fields if the duplicate submission came in as Pending
+        if (existingRows[r][rcCol - 1]) rowToWrite[rcCol - 1] = existingRows[r][rcCol - 1];
+        if (existingRows[r][amCol - 1]) rowToWrite[amCol - 1] = existingRows[r][amCol - 1];
+        if (existingRows[r][mnCol - 1]) rowToWrite[mnCol - 1] = existingRows[r][mnCol - 1];
+        if (existingRows[r][stCol - 1] && existingRows[r][stCol - 1] !== "Pending") {
+          rowToWrite[stCol - 1] = existingRows[r][stCol - 1];
+        }
+        sheet.getRange(matchedRow, 1, 1, rowToWrite.length).setValues([rowToWrite]);
+        SpreadsheetApp.flush();
+        return ContentService.createTextOutput(JSON.stringify({ status: "deduplicated_updated", sheetRow: matchedRow }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
+    }
+  }
+
+  sheet.appendRow(rowToWrite);
+  SpreadsheetApp.flush();
 
   return ContentService.createTextOutput(JSON.stringify({ status: "success", sheetRow: sheet.getLastRow() }))
     .setMimeType(ContentService.MimeType.JSON);
@@ -1141,13 +1404,130 @@ function doPost(e) {
     const ADMIN_AUTH_KEY = 'sgrb_vedike_admin_session_v1';
 
     let records = [];
+    let pendingOfficeSyncs = {};
     let pendingDocuments = [];
     let signatureMode = 'draw';
     let scannedSignatureDataUrl = '';
     let isDrawingSignature = false;
     let hasDrawnSignature = false;
+    let isSubmittingForm = false;
+    let detectedExistingMember = null;
+    let allowDuplicateUpdateOverride = false;
+    let lastCheckedLookupKey = '';
 
-    // Safe Lucide icon initializer so missing/blocked CDN never breaks page scripts
+    async function checkExistingMembershipInSheet(forceCheck = false) {
+      const nameVal = (document.getElementById('depositorName')?.value || '').trim();
+      const mobileVal = (document.getElementById('mobile')?.value || '').replace(/\D/g, '').slice(-10);
+      const banner = document.getElementById('duplicate-member-banner');
+      const detailsEl = document.getElementById('duplicate-member-details');
+
+      if (mobileVal.length < 10 && nameVal.length < 3) {
+        detectedExistingMember = null;
+        if (banner) banner.classList.add('hidden');
+        return null;
+      }
+
+      const lookupKey = `${nameVal.toLowerCase()}|${mobileVal}`;
+      if (!forceCheck && lookupKey === lastCheckedLookupKey && detectedExistingMember) {
+        return detectedExistingMember;
+      }
+      lastCheckedLookupKey = lookupKey;
+      allowDuplicateUpdateOverride = false;
+
+      // 1. Check local cache first for instant feedback
+      let found = records.find(r => {
+        const rMob = String(r.mobile || '').replace(/\D/g, '').slice(-10);
+        const rName = String(r.depositorName || '').trim().toLowerCase();
+        if (mobileVal.length === 10 && rMob === mobileVal) {
+          return !nameVal || rName === nameVal.toLowerCase();
+        }
+        return false;
+      }) || null;
+
+      // 2. Query live Google Sheet so every member sees real-time status across all devices
+      const webhookUrl = getActiveWebhookUrl();
+      if (webhookUrl && mobileVal.length === 10) {
+        try {
+          const queryUrl = `${webhookUrl}?action=checkDuplicate&name=${encodeURIComponent(nameVal)}&mobile=${encodeURIComponent(mobileVal)}`;
+          const res = await fetch(queryUrl);
+          if (res.ok) {
+            const payload = await res.json();
+            if (payload && payload.exists && payload.record) {
+              found = payload.record;
+            }
+          }
+        } catch (err) {
+          console.warn('Live duplicate lookup fallback to local cache:', err);
+        }
+      }
+
+      detectedExistingMember = found;
+      if (found && banner && detailsEl) {
+        const statusText = found.officeStatus || 'Pending';
+        const memNoText = found.officeMembershipNo ? ` | Membership No: ${escapeHtml(found.officeMembershipNo)}` : '';
+        const recNoText = found.officeReceiptNo ? ` | Receipt No: ${escapeHtml(found.officeReceiptNo)}` : '';
+        detailsEl.innerHTML = `
+          <strong>${escapeHtml(found.depositorName)}</strong> (Mobile: <strong>${escapeHtml(found.mobile)}</strong>) is already registered
+          ${found.submittedAt ? `on <strong>${escapeHtml(found.submittedAt)}</strong>` : ''}.<br>
+          Current Status: <span class="font-extrabold underline">${escapeHtml(statusText)}</span>${memNoText}${recNoText}
+        `;
+        banner.classList.remove('hidden');
+      } else if (banner) {
+        banner.classList.add('hidden');
+      }
+
+      return found;
+    }
+
+    function acknowledgeDuplicateOverride() {
+      allowDuplicateUpdateOverride = true;
+      showToast('Update mode enabled: submitting will update your existing row without creating a duplicate.', 'info');
+    }
+
+    function getMemberDedupeKey(rec) {
+      const name = String(rec?.depositorName || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      const mobile = String(rec?.mobile || '').replace(/\D/g, '').slice(-10);
+      if (name && mobile) return `${name}|${mobile}`;
+      if (mobile) return `mobile:${mobile}`;
+      return `name:${name}|dob:${String(rec?.dob || '').trim()}`;
+    }
+
+    function mergeDuplicateRecordsList(list) {
+      const map = new Map();
+      let duplicatesFound = 0;
+
+      list.forEach((item) => {
+        const key = getMemberDedupeKey(item);
+        if (!map.has(key)) {
+          map.set(key, { ...item, duplicateCount: item.duplicateCount || 1 });
+          return;
+        }
+
+        duplicatesFound++;
+        const existing = map.get(key);
+        const statusRank = { Active: 3, Approved: 2, Pending: 1 };
+        const existingRank = statusRank[existing.officeStatus] || 0;
+        const incomingRank = statusRank[item.officeStatus] || 0;
+
+        // Keep the record with higher approval status or richer office/form details
+        const primary = incomingRank > existingRank ? { ...item } : { ...existing };
+        const secondary = incomingRank > existingRank ? existing : item;
+
+        Object.keys(secondary).forEach((k) => {
+          if (!primary[k] && secondary[k]) {
+            primary[k] = secondary[k];
+          }
+        });
+        primary.duplicateCount = (existing.duplicateCount || 1) + (item.duplicateCount || 1);
+        map.set(key, primary);
+      });
+
+      return {
+        uniqueRecords: Array.from(map.values()),
+        duplicatesRemoved: duplicatesFound
+      };
+    }
+
     function safeCreateIcons() {
       try {
         if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -1158,7 +1538,6 @@ function doPost(e) {
       }
     }
 
-    // Initialize Application
     document.addEventListener('DOMContentLoaded', () => {
       try {
         safeCreateIcons();
@@ -1616,6 +1995,11 @@ function doPost(e) {
     function resetApplicationForm() {
       const form = document.getElementById('depositor-form');
       if (form) form.reset();
+      detectedExistingMember = null;
+      allowDuplicateUpdateOverride = false;
+      lastCheckedLookupKey = '';
+      const dupBanner = document.getElementById('duplicate-member-banner');
+      if (dupBanner) dupBanner.classList.add('hidden');
       clearPendingDocuments();
       clearSignatureCanvas();
       clearScannedSignature();
@@ -1629,211 +2013,126 @@ function doPost(e) {
 
     async function handleFormSubmit(event) {
       event.preventDefault();
+      if (isSubmittingForm) return;
 
-      const dobVal = (document.getElementById('dob')?.value || '').trim();
-      let ageVal = '';
-      if (dobVal) {
-        const dob = new Date(dobVal);
-        const today = new Date();
-        let age = today.getFullYear() - dob.getFullYear();
-        const m = today.getMonth() - dob.getMonth();
-        if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
-        if (!isNaN(age) && age >= 0) ageVal = String(age);
-      }
-
-      const statusList = Array.from(document.querySelectorAll('input[name="statusCategory"]:checked')).map(el => el.value);
-      const accountList = Array.from(document.querySelectorAll('input[name="accountTypes"]:checked')).map(el => el.value);
-      const profList = Array.from(document.querySelectorAll('input[name="professionSpec"]:checked')).map(el => {
-        if (el.value === 'Others') {
-          const otherText = (document.getElementById('professionOtherText')?.value || '').trim();
-          return otherText ? `Others (${otherText})` : 'Others';
-        }
-        return el.value;
-      });
-
-      const occRadio = document.querySelector('input[name="occupationType"]:checked');
-      const infraOffice = document.querySelector('input[name="infraOffice"]:checked')?.value || 'No';
-      const infraMeeting = document.querySelector('input[name="infraMeeting"]:checked')?.value || 'No';
-      const infraVehicle = document.querySelector('input[name="infraVehicle"]:checked')?.value || 'No';
-      const vehicleDetails = (document.getElementById('vehicleDetails')?.value || '').trim();
-      const sigCapture = getSignatureCapture();
-
-      const record = {
-        id: 'REC-' + Date.now(),
-        submittedAt: new Date().toLocaleString('en-IN'),
-        depositorName: (document.getElementById('depositorName')?.value || '').trim(),
-        fatherName: (document.getElementById('fatherName')?.value || '').trim(),
-        dob: dobVal,
-        age: ageVal,
-        statusCategory: statusList.join(', '),
-        postalAddress: (document.getElementById('postalAddress')?.value || '').trim(),
-        landline: (document.getElementById('landline')?.value || '').trim(),
-        mobile: (document.getElementById('mobile')?.value || '').trim(),
-        email: (document.getElementById('email')?.value || '').trim(),
-        occupationType: occRadio ? occRadio.value : '',
-        occupationDetails: (document.getElementById('occupationDetails')?.value || '').trim(),
-        partAAssistance: (document.getElementById('partAAssistance')?.value || '').trim(),
-        accountTypes: accountList.join(', '),
-        uploadedDocTypes: pendingDocuments.map(d => d.category).join(', '),
-        uploadedDocNames: pendingDocuments.map(d => d.name).join(', '),
-        businessNature: (document.getElementById('businessNature')?.value || '').trim(),
-        businessAssist: (document.getElementById('businessAssist')?.value || '').trim(),
-        professionSpec: profList.join(', '),
-        professionExperienceAssist: (document.getElementById('professionExperienceAssist')?.value || '').trim(),
-        infraOffice,
-        infraMeeting,
-        infraVehicleFull: infraVehicle === 'Yes' && vehicleDetails ? `Yes (${vehicleDetails})` : infraVehicle,
-        membershipType: document.getElementById('membershipType')?.value || 'Life Membership',
-        declPlace: (document.getElementById('declPlace')?.value || '').trim(),
-        declDate: document.getElementById('declDate')?.value || '',
-        signatureName: (document.getElementById('signatureName')?.value || '').trim(),
-        signatureMode: sigCapture.mode,
-        officeReceiptNo: (document.getElementById('officeReceiptNo')?.value || '').trim(),
-        officeAmount: (document.getElementById('officeAmount')?.value || '').trim(),
-        officeMembershipNo: (document.getElementById('officeMembershipNo')?.value || '').trim(),
-        officeStatus: document.getElementById('officeStatus')?.value || 'Pending',
-        source: 'Local'
-      };
-
-      records.unshift(record);
-      saveRecords();
-
-      const webhookUrl = getActiveWebhookUrl();
-      if (webhookUrl) {
-        try {
-          await fetch(webhookUrl, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(record)
-          });
-          showToast('Application submitted & synced to Google Sheet!');
-        } catch (err) {
-          console.warn('Cloud sync warning:', err);
-          showToast('Saved locally. Cloud sync will retry when online.', 'info');
-        }
-      } else {
-        showToast('Application saved to local registry!');
-      }
-
-      resetApplicationForm();
-    }
-
-    async function fetchRecordsFromGoogleSheet(showFeedback = true) {
-      const webhookUrl = getActiveWebhookUrl();
-      const statusEl = document.getElementById('sheet-sync-status');
-      const syncBtn = document.getElementById('sync-sheet-btn');
-      const syncIcon = document.getElementById('sync-sheet-icon');
-      const syncLabel = document.getElementById('sync-sheet-label');
-
-      if (!webhookUrl) return;
-
-      if (syncBtn) syncBtn.disabled = true;
-      if (syncIcon) syncIcon.classList.add('animate-spin');
-      if (syncLabel) syncLabel.textContent = 'Syncing Sheet...';
-
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 12000);
+      const submitBtn = document.getElementById('submit-application-btn');
+      const submitLabel = document.getElementById('submit-application-label');
+      isSubmittingForm = true;
+      if (submitBtn) submitBtn.disabled = true;
+      if (submitLabel) submitLabel.textContent = 'Checking Existing Membership...';
 
       try {
-        const res = await fetch(`${webhookUrl}?action=getRecords&_t=${Date.now()}`, {
-          method: 'GET',
-          signal: controller.signal
-        });
-        clearTimeout(timeoutId);
-
-        const rawText = await res.text();
-        let data = null;
-        try {
-          data = JSON.parse(rawText);
-        } catch (parseErr) {
-          if (statusEl) {
-            statusEl.innerHTML = `<span class="text-red-700 font-bold">Endpoint still serving old response. Paste your newly deployed /exec URL in the popup box to sync.</span>`;
+        // Live check against Google Sheet before saving to alert member if membership already exists
+        const existingMatch = await checkExistingMembershipInSheet(true);
+        if (existingMatch && !allowDuplicateUpdateOverride) {
+          const banner = document.getElementById('duplicate-member-banner');
+          if (banner) {
+            banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
-          if (showFeedback) {
-            showToast('Endpoint still serving old response. Paste your new /exec URL below and click Save & Sync Now.', 'error');
-            toggleGuideModal(true);
-            const urlBox = document.getElementById('webhookUrlInput');
-            if (urlBox) {
-              urlBox.value = '';
-              urlBox.focus();
-            }
-          }
+          showToast(
+            `Membership already exists for ${existingMatch.depositorName} (Status: ${existingMatch.officeStatus || 'Pending'}). No duplicate created!`,
+            'info'
+          );
           return;
         }
 
-        if (data && data.status === 'success' && Array.isArray(data.records)) {
-          // Client-side safeguard: detect if old Apps Script shifted columns by 1 (date in depositorName)
-          const datePattern = /^(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2})/;
-          const sheetRecords = data.records.map((r, i) => {
-            let fixed = { ...r };
-            if (datePattern.test(String(fixed.depositorName || '').trim()) && fixed.fatherName) {
-              fixed = {
-                ...fixed,
-                submittedAt: fixed.depositorName,
-                depositorName: fixed.fatherName,
-                fatherName: fixed.dob,
-                dob: fixed.age,
-                age: fixed.statusCategory,
-                statusCategory: fixed.postalAddress,
-                postalAddress: fixed.landline,
-                landline: fixed.mobile,
-                mobile: fixed.email,
-                email: fixed.occupationType,
-                occupationType: fixed.occupationDetails,
-                occupationDetails: fixed.partAAssistance,
-                partAAssistance: fixed.accountTypes,
-                accountTypes: fixed.uploadedDocTypes,
-                uploadedDocTypes: fixed.uploadedDocNames,
-                uploadedDocNames: fixed.businessNature,
-                businessNature: fixed.businessAssist,
-                businessAssist: fixed.professionSpec,
-                professionSpec: fixed.professionExperienceAssist,
-                professionExperienceAssist: fixed.infraOffice,
-                infraOffice: fixed.infraMeeting,
-                infraMeeting: fixed.infraVehicleFull,
-                infraVehicleFull: fixed.membershipType,
-                membershipType: fixed.declPlace,
-                declPlace: fixed.declDate,
-                declDate: fixed.signatureName,
-                signatureName: fixed.officeReceiptNo,
-                officeReceiptNo: fixed.officeAmount,
-                officeAmount: fixed.officeMembershipNo,
-                officeMembershipNo: fixed.officeStatus,
-                officeStatus: 'Pending'
-              };
-            }
-            return {
-              ...fixed,
-              id: `SHEET-${fixed.sheetRow || (i + 2)}`,
-              source: 'Google Sheet'
-            };
-          });
-          records = sheetRecords;
-          saveRecords();
-          renderRecordsTable();
+        if (submitLabel) submitLabel.textContent = 'Submitting & Saving to Registry...';
+        const dobVal = (document.getElementById('dob')?.value || '').trim();
+        let ageVal = '';
+        if (dobVal) {
+          const dob = new Date(dobVal);
+          const today = new Date();
+          let age = today.getFullYear() - dob.getFullYear();
+          const m = today.getMonth() - dob.getMonth();
+          if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
+          if (!isNaN(age) && age >= 0) ageVal = String(age);
+        }
 
-          const nowStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
-          if (statusEl) {
-            statusEl.innerHTML = `<span class="text-emerald-700 font-bold">Synced with Google Sheet (${sheetRecords.length} live applications at ${nowStr}).</span>`;
+        const statusList = Array.from(document.querySelectorAll('input[name="statusCategory"]:checked')).map(el => el.value);
+        const accountList = Array.from(document.querySelectorAll('input[name="accountTypes"]:checked')).map(el => el.value);
+        const profList = Array.from(document.querySelectorAll('input[name="professionSpec"]:checked')).map(el => {
+          if (el.value === 'Others') {
+            const otherText = (document.getElementById('professionOtherText')?.value || '').trim();
+            return otherText ? `Others (${otherText})` : 'Others';
           }
-          if (showFeedback) {
-            showToast(`Loaded ${sheetRecords.length} live records from Google Sheet.`);
+          return el.value;
+        });
+
+        const occRadio = document.querySelector('input[name="occupationType"]:checked');
+        const infraOffice = document.querySelector('input[name="infraOffice"]:checked')?.value || 'No';
+        const infraMeeting = document.querySelector('input[name="infraMeeting"]:checked')?.value || 'No';
+        const infraVehicle = document.querySelector('input[name="infraVehicle"]:checked')?.value || 'No';
+        const vehicleDetails = (document.getElementById('vehicleDetails')?.value || '').trim();
+        const sigCapture = getSignatureCapture();
+
+        const record = {
+          id: 'REC-' + Date.now(),
+          submittedAt: new Date().toLocaleString('en-IN'),
+          depositorName: (document.getElementById('depositorName')?.value || '').trim(),
+          fatherName: (document.getElementById('fatherName')?.value || '').trim(),
+          dob: dobVal,
+          age: ageVal,
+          statusCategory: statusList.join(', '),
+          postalAddress: (document.getElementById('postalAddress')?.value || '').trim(),
+          landline: (document.getElementById('landline')?.value || '').trim(),
+          mobile: (document.getElementById('mobile')?.value || '').trim(),
+          email: (document.getElementById('email')?.value || '').trim(),
+          occupationType: occRadio ? occRadio.value : '',
+          occupationDetails: (document.getElementById('occupationDetails')?.value || '').trim(),
+          partAAssistance: (document.getElementById('partAAssistance')?.value || '').trim(),
+          accountTypes: accountList.join(', '),
+          uploadedDocTypes: pendingDocuments.map(d => d.category).join(', '),
+          uploadedDocNames: pendingDocuments.map(d => d.name).join(', '),
+          businessNature: (document.getElementById('businessNature')?.value || '').trim(),
+          businessAssist: (document.getElementById('businessAssist')?.value || '').trim(),
+          professionSpec: profList.join(', '),
+          professionExperienceAssist: (document.getElementById('professionExperienceAssist')?.value || '').trim(),
+          infraOffice,
+          infraMeeting,
+          infraVehicleFull: infraVehicle === 'Yes' && vehicleDetails ? `Yes (${vehicleDetails})` : infraVehicle,
+          membershipType: document.getElementById('membershipType')?.value || 'Life Membership',
+          declPlace: (document.getElementById('declPlace')?.value || '').trim(),
+          declDate: document.getElementById('declDate')?.value || '',
+          signatureName: (document.getElementById('signatureName')?.value || '').trim(),
+          signatureMode: sigCapture.mode,
+          officeReceiptNo: (document.getElementById('officeReceiptNo')?.value || '').trim(),
+          officeAmount: (document.getElementById('officeAmount')?.value || '').trim(),
+          officeMembershipNo: (document.getElementById('officeMembershipNo')?.value || '').trim(),
+          officeStatus: document.getElementById('officeStatus')?.value || 'Pending',
+          source: 'Local'
+        };
+
+        const mergedResult = mergeDuplicateRecordsList([record, ...records]);
+        records = mergedResult.uniqueRecords;
+        saveRecords();
+
+        const webhookUrl = getActiveWebhookUrl();
+        if (webhookUrl) {
+          try {
+            await fetch(webhookUrl, {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify(record)
+            });
+            showToast(
+              mergedResult.duplicatesRemoved > 0
+                ? 'Existing member record updated & synced to Google Sheet (duplicate avoided)!'
+                : 'Application submitted & synced to Google Sheet!'
+            );
+          } catch (err) {
+            console.warn('Cloud sync warning:', err);
+            showToast('Saved locally. Cloud sync will retry when online.', 'info');
           }
+        } else {
+          showToast('Application saved to local registry!');
         }
-      } catch (err) {
-        clearTimeout(timeoutId);
-        console.warn('Google Sheet sync error:', err);
-        if (statusEl) {
-          statusEl.innerHTML = `<span class="text-amber-700 font-semibold">Could not reach Google Sheet (${err.name === 'AbortError' ? 'Request timed out' : 'Network/CORS check'}). Showing cached records.</span>`;
-        }
-        if (showFeedback) {
-          showToast('Could not connect to Google Sheet right now. Check URL or internet.', 'error');
-        }
+
+        resetApplicationForm();
       } finally {
-        if (syncBtn) syncBtn.disabled = false;
-        if (syncIcon) syncIcon.classList.remove('animate-spin');
-        if (syncLabel) syncLabel.textContent = 'Refresh from Google Sheet';
+        isSubmittingForm = false;
+        if (submitBtn) submitBtn.disabled = false;
+        if (submitLabel) submitLabel.textContent = 'Submit & Save to Registry';
       }
     }
 
@@ -1841,29 +2140,44 @@ function doPost(e) {
       const rec = records[index];
       if (!rec) return;
       rec[field] = value;
-      saveRecords();
 
-      const webhookUrl = getActiveWebhookUrl();
-      if (webhookUrl) {
-        try {
-          await fetch(webhookUrl, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              action: 'updateOffice',
-              sheetRow: rec.sheetRow || '',
-              depositorName: rec.depositorName,
-              mobile: rec.mobile,
-              officeReceiptNo: rec.officeReceiptNo || '',
-              officeAmount: rec.officeAmount || '',
-              officeMembershipNo: rec.officeMembershipNo || '',
-              officeStatus: rec.officeStatus || 'Pending'
-            })
+      const syncKey = `${String(rec.depositorName || '').trim().toLowerCase()}|${String(rec.mobile || '').replace(/\D/g, '').slice(-10)}`;
+      pendingOfficeSyncs[syncKey] = {
+        officeReceiptNo: rec.officeReceiptNo || '',
+        officeAmount: rec.officeAmount || '',
+        officeMembershipNo: rec.officeMembershipNo || '',
+        officeStatus: rec.officeStatus || 'Pending',
+        updatedAt: Date.now()
+      };
+
+      saveRecords();
+      renderRecordsTable();
+
+            return {
+              ...fixed,
+              id: `SHEET-${fixed.sheetRow || (i + 2)}`,
+              source: 'Google Sheet'
+            };
           });
-          showToast(`Updated ${rec.depositorName} in Google Sheet.`);
-        } catch (err) {
+          const mergedSheet = mergeDuplicateRecordsList(sheetRecords);
+          records = mergedSheet.uniqueRecords;
+          saveRecords();
+          renderRecordsTable();
+
+          const nowStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+          if (statusEl) {
+            const dupNote = mergedSheet.duplicatesRemoved > 0
+              ? ` (${mergedSheet.duplicatesRemoved} duplicate row${mergedSheet.duplicatesRemoved > 1 ? 's' : ''} consolidated)`
+              : '';
+            statusEl.innerHTML = `<span class="text-emerald-700 font-bold">Synced with Google Sheet (${records.length} unique members at ${nowStr})${dupNote}.</span>`;
+          }
+          if (showFeedback) {
+            showToast(`Loaded ${records.length} unique member records from Google Sheet.`);
+          }
+        }
+      } catch (err) {
           console.warn('Office update sync error:', err);
+          showToast('Saved locally; could not reach Google Sheet right now.', 'error');
         }
       }
     }
@@ -1875,12 +2189,53 @@ function doPost(e) {
       showToast('Sample records cleared.', 'info');
     }
 
+    function deduplicateRecords() {
+      const merged = mergeDuplicateRecordsList(records);
+      records = merged.uniqueRecords;
+      saveRecords();
+      renderRecordsTable();
+      if (merged.duplicatesRemoved > 0) {
+        showToast(`Consolidated ${merged.duplicatesRemoved} duplicate member entr${merged.duplicatesRemoved > 1 ? 'ies' : 'y'}.`);
+      } else {
+        showToast('No duplicate member records found.', 'info');
+      }
+    }
+
+    async function cleanupDuplicatesInGoogleSheet() {
+      const webhookUrl = getActiveWebhookUrl();
+      if (!webhookUrl) {
+        showToast('Google Sheet Webhook URL is not configured.', 'error');
+        return;
+      }
+      showToast('Scanning and merging duplicate rows directly inside Google Sheet...', 'info');
+      try {
+        await fetch(webhookUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'cleanupDuplicates' })
+        });
+        setTimeout(() => {
+          fetchRecordsFromGoogleSheet(true);
+        }, 1200);
+      } catch (err) {
+        console.error('Sheet deduplication error:', err);
+        showToast('Could not reach Google Sheet to clean duplicates.', 'error');
+      }
+    }
+
     function updateBadgeAndStats() {
       const badge = document.getElementById('member-count-badge');
       const totalEl = document.getElementById('stat-total');
       const seniorsEl = document.getElementById('stat-seniors');
       const profsEl = document.getElementById('stat-profs');
       const activeEl = document.getElementById('stat-active');
+      const dupLabel = document.getElementById('duplicate-count-label');
+
+      if (dupLabel) {
+        const extraCopies = records.reduce((sum, r) => sum + Math.max(0, (r.duplicateCount || 1) - 1), 0);
+        dupLabel.textContent = extraCopies;
+      }
 
       if (badge) {
         badge.textContent = records.length;
@@ -1939,52 +2294,56 @@ function doPost(e) {
 
       if (emptyState) emptyState.classList.add('hidden');
       tbody.innerHTML = filtered.map(({ rec, idx }) => `
-        <tr class="hover:bg-slate-50 transition">
-          <td class="py-3 px-4 align-top">
-            <div class="font-bold text-navy-900">${escapeHtml(rec.depositorName)}</div>
-            <div class="text-xs text-slate-500">S/o, W/o: ${escapeHtml(rec.fatherName)}</div>
-            <span class="inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-              ${escapeHtml(rec.source || 'Registry')}
-            </span>
+        <tr class="hover:bg-slate-50/90 transition align-top">
+          <td class="py-3.5 px-4">
+            <div class="font-bold text-navy-900 leading-snug">${escapeHtml(rec.depositorName || '—')}</div>
+            <div class="text-xs text-slate-500 mt-0.5">S/o, W/o: ${escapeHtml(rec.fatherName || '—')}</div>
+            <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                ${escapeHtml(rec.source || 'Registry')}
+              </span>
+              ${(rec.duplicateCount || 1) > 1 ? `<span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">Merged (${rec.duplicateCount} entries)</span>` : ''}
+              ${rec.submittedAt ? `<span class="text-[10px] text-slate-400">${escapeHtml(rec.submittedAt)}</span>` : ''}
+            </div>
           </td>
-          <td class="py-3 px-4 align-top text-xs">
-            <div class="font-semibold text-slate-800">${escapeHtml(rec.mobile)}</div>
-            <div class="text-slate-500">${escapeHtml(rec.email || '—')}</div>
+          <td class="py-3.5 px-4 text-xs">
+            <div class="font-semibold text-slate-800">${escapeHtml(rec.mobile || '—')}</div>
+            <div class="text-slate-500 truncate max-w-[170px]" title="${escapeHtml(rec.email || '')}">${escapeHtml(rec.email || '—')}</div>
             <div class="text-slate-500 mt-0.5">Age: ${escapeHtml(rec.age || '—')} • ${escapeHtml(rec.statusCategory || 'Standard')}</div>
           </td>
-          <td class="py-3 px-4 align-top text-xs">
+          <td class="py-3.5 px-4 text-xs">
             <div class="font-semibold text-navy-800">${escapeHtml(rec.accountTypes || 'None specified')}</div>
             <div class="text-slate-500 mt-0.5">${escapeHtml(rec.uploadedDocTypes || 'No files attached')}</div>
           </td>
-          <td class="py-3 px-4 align-top text-xs">
+          <td class="py-3.5 px-4 text-xs">
             <div class="font-semibold text-slate-800">${escapeHtml(rec.occupationType || '—')}</div>
-            <div class="text-slate-500">${escapeHtml(rec.professionSpec || rec.occupationDetails || '—')}</div>
+            <div class="text-slate-500 line-clamp-2">${escapeHtml(rec.professionSpec || rec.occupationDetails || '—')}</div>
           </td>
-          <td class="py-3 px-4 align-top">
+          <td class="py-3.5 px-3">
             <input type="text" value="${escapeHtml(rec.officeReceiptNo || '')}" placeholder="Receipt No."
               onchange="updateRecordOfficeField(${idx}, 'officeReceiptNo', this.value)"
-              class="w-28 rounded-lg border border-slate-300 px-2 py-1 text-xs focus:border-navy-700 outline-none">
+              class="w-full min-w-[96px] rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-navy-700 outline-none bg-white">
           </td>
-          <td class="py-3 px-4 align-top">
+          <td class="py-3.5 px-3">
             <input type="number" value="${escapeHtml(rec.officeAmount || '')}" placeholder="Amount"
               onchange="updateRecordOfficeField(${idx}, 'officeAmount', this.value)"
-              class="w-24 rounded-lg border border-slate-300 px-2 py-1 text-xs focus:border-navy-700 outline-none">
+              class="w-full min-w-[80px] rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-navy-700 outline-none bg-white">
           </td>
-          <td class="py-3 px-4 align-top">
+          <td class="py-3.5 px-3">
             <input type="text" value="${escapeHtml(rec.officeMembershipNo || '')}" placeholder="Mem. No."
               onchange="updateRecordOfficeField(${idx}, 'officeMembershipNo', this.value)"
-              class="w-28 rounded-lg border border-slate-300 px-2 py-1 text-xs focus:border-navy-700 outline-none">
+              class="w-full min-w-[96px] rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-navy-700 outline-none bg-white">
           </td>
-          <td class="py-3 px-4 align-top">
+          <td class="py-3.5 px-3">
             <select onchange="updateRecordOfficeField(${idx}, 'officeStatus', this.value)"
-              class="rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold bg-white focus:border-navy-700 outline-none">
+              class="w-full min-w-[92px] rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-semibold bg-white focus:border-navy-700 outline-none">
               <option value="Pending" ${(rec.officeStatus || 'Pending') === 'Pending' ? 'selected' : ''}>Pending</option>
               <option value="Approved" ${rec.officeStatus === 'Approved' ? 'selected' : ''}>Approved</option>
               <option value="Active" ${rec.officeStatus === 'Active' ? 'selected' : ''}>Active</option>
             </select>
           </td>
-          <td class="py-3 px-4 align-top text-center">
-            <button type="button" onclick="viewRecordDetails(${idx})" class="text-xs font-bold text-navy-700 hover:text-navy-900 underline">
+          <td class="py-3.5 px-3 text-center">
+            <button type="button" onclick="viewRecordDetails(${idx})" class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-navy-50 hover:bg-navy-100 text-xs font-bold text-navy-800 transition">
               View
             </button>
           </td>
