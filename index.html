@@ -83,11 +83,11 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between py-2 sm:py-0 gap-2">
         <div class="flex space-x-2">
-          <button id="tab-form-btn" onclick="switchTab('form')" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-3.5 border-b-2 border-navy-900 text-navy-900 font-semibold text-sm transition-colors">
+          <button type="button" id="tab-form-btn" onclick="switchTab('form')" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-3.5 border-b-2 border-navy-900 text-navy-900 font-semibold text-sm transition-colors">
             <i data-lucide="file-text" class="w-4 h-4"></i>
             <span>Member Application Form</span>
           </button>
-          <button id="tab-admin-btn" onclick="switchTab('admin')" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-3.5 border-b-2 border-transparent text-slate-500 hover:text-navy-900 font-semibold text-sm transition-colors">
+          <button type="button" id="tab-admin-btn" onclick="switchTab('admin')" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-3.5 border-b-2 border-transparent text-slate-500 hover:text-navy-900 font-semibold text-sm transition-colors">
             <i data-lucide="lock" id="admin-lock-icon" class="w-4 h-4 text-amber-600"></i>
             <span>Admin Database & Excel Export</span>
             <span id="member-count-badge" class="hidden ml-1 bg-saffron-100 text-saffron-600 text-xs font-bold px-2 py-0.5 rounded-full">0</span>
@@ -703,9 +703,9 @@
 
         <!-- Submit Action Bar -->
         <div class="flex flex-col sm:flex-row items-center justify-end gap-4 pt-2">
-          <button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-navy-900 hover:bg-navy-800 text-white font-bold px-8 py-3.5 rounded-xl shadow-md hover:shadow-lg transition text-base">
+          <button type="submit" id="submit-application-btn" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-navy-900 hover:bg-navy-800 text-white font-bold px-8 py-3.5 rounded-xl shadow-md hover:shadow-lg transition text-base">
             <i data-lucide="check-circle-2" class="w-5 h-5 text-saffron-500"></i>
-            <span>Submit &amp; Save to Registry</span>
+            <span id="submit-application-label">Submit &amp; Save to Registry</span>
           </button>
         </div>
 
@@ -882,15 +882,15 @@
                 <!-- Rows dynamically populated -->
               </tbody>
             </table>
-        <!-- Submit Action Bar -->
-        <div class="flex flex-col sm:flex-row items-center justify-end gap-4 pt-2">
-          <button type="submit" id="submit-application-btn" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-navy-900 hover:bg-navy-800 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold px-8 py-3.5 rounded-xl shadow-md hover:shadow-lg transition text-base">
-            <i data-lucide="check-circle-2" class="w-5 h-5 text-saffron-500"></i>
-            <span id="submit-application-label">Submit &amp; Save to Registry</span>
-          </button>
+          </div>
+
+          <div id="empty-state" class="hidden p-10 text-center text-slate-500">
+            <p class="text-sm font-semibold">No depositor records match your current filter.</p>
+            <p class="text-xs mt-1">Click <strong>Refresh from Google Sheet</strong> above or submit a new application.</p>
+          </div>
         </div>
 
-      </form>
+      </div>
     </section>
 
   </main>
@@ -1082,7 +1082,7 @@ function doGet(e) {
       declPlace: findCol(["declaration - place", "place"]),
       declDate: findCol(["declaration - date"]),
       signatureName: findCol(["digital signature", "signature"]),
-      officeReceiptNo: findCol(["office use - fee paid receipt", "receipt no"]),
+      officeReceiptNo: findCol(["office use - fee paid receipt", "fee paid receipt", "receipt no"]),
       officeAmount: findCol(["office use - amount", "amount (inr)", "amount"]),
       officeMembershipNo: findCol(["office use - membership no", "membership no"]),
       officeStatus: findCol(["office use - status"])
@@ -1093,6 +1093,12 @@ function doGet(e) {
       function val(key, fallbackIdx) {
         var cIdx = colMap[key] !== -1 ? colMap[key] : fallbackIdx;
         return (cIdx >= 0 && cIdx < row.length) ? row[cIdx] : "";
+      }
+      var rawReceipt = String(val("officeReceiptNo", 27) || "").trim();
+      var rawStatus = String(val("officeStatus", 30) || "").trim();
+      if (["Approved", "Active", "Pending"].indexOf(rawReceipt) !== -1) {
+        if (!rawStatus) rawStatus = rawReceipt;
+        rawReceipt = "";
       }
       return {
         sheetRow: idx + 2,
@@ -1123,10 +1129,10 @@ function doGet(e) {
         declPlace: val("declPlace", 24),
         declDate: val("declDate", 25),
         signatureName: val("signatureName", 26),
-        officeReceiptNo: val("officeReceiptNo", 27),
+        officeReceiptNo: rawReceipt,
         officeAmount: val("officeAmount", 28),
         officeMembershipNo: val("officeMembershipNo", 29),
-        officeStatus: val("officeStatus", 30) || "Pending"
+        officeStatus: rawStatus || "Pending"
       };
     });
     return ContentService.createTextOutput(JSON.stringify({ status: "success", records: records }))
@@ -1210,16 +1216,102 @@ function doPost(e) {
       if (!sheet.getRange(1, memNoCol).getValue()) sheet.getRange(1, memNoCol).setValue("Office Use - Membership No.");
       if (!sheet.getRange(1, statusCol).getValue()) sheet.getRange(1, statusCol).setValue("Office Use - Status");
 
-      sheet.getRange(targetRow, receiptCol).setValue(data.officeReceiptNo || "");
+      var cleanRecOut = String(data.officeReceiptNo || "").trim();
+      var cleanStatOut = String(data.officeStatus || "Pending").trim();
+      if (/^(approved|spproved|active|pending)$/i.test(cleanRecOut)) {
+        if (!cleanStatOut || cleanStatOut === "Pending") cleanStatOut = /active/i.test(cleanRecOut) ? "Active" : (/pend/i.test(cleanRecOut) ? "Pending" : "Approved");
+        cleanRecOut = "";
+      }
+
+      sheet.getRange(targetRow, receiptCol).setValue(cleanRecOut);
       sheet.getRange(targetRow, amountCol).setValue(data.officeAmount || "");
       sheet.getRange(targetRow, memNoCol).setValue(data.officeMembershipNo || "");
-      sheet.getRange(targetRow, statusCol).setValue(data.officeStatus || "Pending");
+      sheet.getRange(targetRow, statusCol).setValue(cleanStatOut);
       SpreadsheetApp.flush();
 
       return ContentService.createTextOutput(JSON.stringify({ status: "updated", sheetRow: targetRow }))
         .setMimeType(ContentService.MimeType.JSON);
     }
     return ContentService.createTextOutput(JSON.stringify({ status: "not_found" }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (data.action === "cleanupDuplicates") {
+    var lastRowClean = sheet.getLastRow();
+    if (lastRowClean <= 1) {
+      return ContentService.createTextOutput(JSON.stringify({ status: "success", removed: 0, fixedReceipts: 0 }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    var nColC = findColIndex(["depositor name", "name of depositor"], 2) - 1;
+    var mColC = findColIndex(["mobile"], 9) - 1;
+    var rcColC = findColIndex(["office use - fee paid receipt", "receipt no"], 28) - 1;
+    var amColC = findColIndex(["office use - amount", "amount (inr)", "amount"], 29) - 1;
+    var mnColC = findColIndex(["office use - membership no", "membership no"], 30) - 1;
+    var stColC = findColIndex(["office use - status"], 31) - 1;
+
+    var grid = sheet.getRange(2, 1, lastRowClean - 1, lastCol).getDisplayValues();
+    var fixedReceipts = 0;
+
+    // Sanitize Receipt No. column on every existing row before deduplicating
+    for (var sIdx = 0; sIdx < grid.length; sIdx++) {
+      var rCell = String(grid[sIdx][rcColC] || "").trim();
+      if (/^(approved|spproved|active|pending)$/i.test(rCell)) {
+        var mappedStatus = /active/i.test(rCell) ? "Active" : (/pend/i.test(rCell) ? "Pending" : "Approved");
+        if (!grid[sIdx][stColC] || grid[sIdx][stColC] === "Pending") {
+          grid[sIdx][stColC] = mappedStatus;
+        }
+        grid[sIdx][rcColC] = "";
+        sheet.getRange(sIdx + 2, rcColC + 1).setValue("");
+        sheet.getRange(sIdx + 2, stColC + 1).setValue(grid[sIdx][stColC]);
+        fixedReceipts++;
+      }
+    }
+
+    var seen = {};
+    var rowsToDelete = [];
+    var rank = { "Active": 3, "Approved": 2, "Pending": 1 };
+
+    for (var rIdxC = 0; rIdxC < grid.length; rIdxC++) {
+      var dName = String(grid[rIdxC][nColC] || "").trim().toLowerCase().replace(/\s+/g, " ");
+      var dMob = String(grid[rIdxC][mColC] || "").replace(/\D/g, "").slice(-10);
+      if (!dName && !dMob) continue;
+      var dKey = dName + "|" + dMob;
+
+      if (seen[dKey] === undefined) {
+        seen[dKey] = rIdxC;
+      } else {
+        var keepIdx = seen[dKey];
+        var keepRank = rank[grid[keepIdx][stColC]] || 0;
+        var currRank = rank[grid[rIdxC][stColC]] || 0;
+
+        if (currRank > keepRank) {
+          // Current duplicate row has higher approval status; copy missing fields from older row and delete older row
+          for (var c = 0; c < lastCol; c++) {
+            if (!grid[rIdxC][c] && grid[keepIdx][c]) grid[rIdxC][c] = grid[keepIdx][c];
+          }
+          sheet.getRange(rIdxC + 2, 1, 1, lastCol).setValues([grid[rIdxC]]);
+          rowsToDelete.push(keepIdx + 2);
+          seen[dKey] = rIdxC;
+        } else {
+          // Merge any missing office/form cells into kept row and delete duplicate row
+          for (var c2 = 0; c2 < lastCol; c2++) {
+            if (!grid[keepIdx][c2] && grid[rIdxC][c2]) grid[keepIdx][c2] = grid[rIdxC][c2];
+          }
+          sheet.getRange(keepIdx + 2, 1, 1, lastCol).setValues([grid[keepIdx]]);
+          rowsToDelete.push(rIdxC + 2);
+        }
+      }
+    }
+
+    // Delete duplicate rows bottom-to-top so row numbers do not shift
+    rowsToDelete.sort(function(a, b) { return b - a; });
+    for (var d = 0; d < rowsToDelete.length; d++) {
+      sheet.deleteRow(rowsToDelete[d]);
+    }
+    SpreadsheetApp.flush();
+
+    return ContentService.createTextOutput(JSON.stringify({ status: "success", removed: rowsToDelete.length, fixedReceipts: fixedReceipts }))
       .setMimeType(ContentService.MimeType.JSON);
   }
 
@@ -1402,181 +1494,360 @@ function doPost(e) {
     // NOTE: Replace this URL if you deploy a new Google Apps Script Web App URL
     const DEFAULT_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbw4DfLJe3vQ7YAoVVi28MOQHHfqt0GkUooq5Tic-LrJdMOTEy2BNz_7hJL0GzzyhfD-kA/exec';
     const ADMIN_AUTH_KEY = 'sgrb_vedike_admin_session_v1';
+    let inMemoryAdminAuthenticated = false;
 
-    let records = [];
-    let pendingOfficeSyncs = {};
-    let pendingDocuments = [];
-    let signatureMode = 'draw';
-    let scannedSignatureDataUrl = '';
-    let isDrawingSignature = false;
-    let hasDrawnSignature = false;
-    let isSubmittingForm = false;
-    let detectedExistingMember = null;
-    let allowDuplicateUpdateOverride = false;
-    let lastCheckedLookupKey = '';
+    function switchTab(tab) {
+      const formView = document.getElementById('view-form');
+      const adminView = document.getElementById('view-admin');
+      const formBtn = document.getElementById('tab-form-btn');
+      const adminBtn = document.getElementById('tab-admin-btn');
 
-    async function checkExistingMembershipInSheet(forceCheck = false) {
-      const nameVal = (document.getElementById('depositorName')?.value || '').trim();
-      const mobileVal = (document.getElementById('mobile')?.value || '').replace(/\D/g, '').slice(-10);
-      const banner = document.getElementById('duplicate-member-banner');
-      const detailsEl = document.getElementById('duplicate-member-details');
+      if (!formView || !adminView) return;
 
-      if (mobileVal.length < 10 && nameVal.length < 3) {
-        detectedExistingMember = null;
-        if (banner) banner.classList.add('hidden');
-        return null;
-      }
+      if (tab === 'admin') {
+        formView.classList.add('hidden');
+        adminView.classList.remove('hidden');
 
-      const lookupKey = `${nameVal.toLowerCase()}|${mobileVal}`;
-      if (!forceCheck && lookupKey === lastCheckedLookupKey && detectedExistingMember) {
-        return detectedExistingMember;
-      }
-      lastCheckedLookupKey = lookupKey;
-      allowDuplicateUpdateOverride = false;
-
-      // 1. Check local cache first for instant feedback
-      let found = records.find(r => {
-        const rMob = String(r.mobile || '').replace(/\D/g, '').slice(-10);
-        const rName = String(r.depositorName || '').trim().toLowerCase();
-        if (mobileVal.length === 10 && rMob === mobileVal) {
-          return !nameVal || rName === nameVal.toLowerCase();
+        if (formBtn) {
+          formBtn.classList.remove('border-navy-900', 'text-navy-900');
+          formBtn.classList.add('border-transparent', 'text-slate-500');
         }
-        return false;
-      }) || null;
-
-      // 2. Query live Google Sheet so every member sees real-time status across all devices
-      const webhookUrl = getActiveWebhookUrl();
-      if (webhookUrl && mobileVal.length === 10) {
-        try {
-          const queryUrl = `${webhookUrl}?action=checkDuplicate&name=${encodeURIComponent(nameVal)}&mobile=${encodeURIComponent(mobileVal)}`;
-          const res = await fetch(queryUrl);
-          if (res.ok) {
-            const payload = await res.json();
-            if (payload && payload.exists && payload.record) {
-              found = payload.record;
-            }
-          }
-        } catch (err) {
-          console.warn('Live duplicate lookup fallback to local cache:', err);
-        }
-      }
-
-      detectedExistingMember = found;
-      if (found && banner && detailsEl) {
-        const statusText = found.officeStatus || 'Pending';
-        const memNoText = found.officeMembershipNo ? ` | Membership No: ${escapeHtml(found.officeMembershipNo)}` : '';
-        const recNoText = found.officeReceiptNo ? ` | Receipt No: ${escapeHtml(found.officeReceiptNo)}` : '';
-        detailsEl.innerHTML = `
-          <strong>${escapeHtml(found.depositorName)}</strong> (Mobile: <strong>${escapeHtml(found.mobile)}</strong>) is already registered
-          ${found.submittedAt ? `on <strong>${escapeHtml(found.submittedAt)}</strong>` : ''}.<br>
-          Current Status: <span class="font-extrabold underline">${escapeHtml(statusText)}</span>${memNoText}${recNoText}
-        `;
-        banner.classList.remove('hidden');
-      } else if (banner) {
-        banner.classList.add('hidden');
-      }
-
-      return found;
-    }
-
-    function acknowledgeDuplicateOverride() {
-      allowDuplicateUpdateOverride = true;
-      showToast('Update mode enabled: submitting will update your existing row without creating a duplicate.', 'info');
-    }
-
-    function getMemberDedupeKey(rec) {
-      const name = String(rec?.depositorName || '').trim().toLowerCase().replace(/\s+/g, ' ');
-      const mobile = String(rec?.mobile || '').replace(/\D/g, '').slice(-10);
-      if (name && mobile) return `${name}|${mobile}`;
-      if (mobile) return `mobile:${mobile}`;
-      return `name:${name}|dob:${String(rec?.dob || '').trim()}`;
-    }
-
-    function mergeDuplicateRecordsList(list) {
-      const map = new Map();
-      let duplicatesFound = 0;
-
-      list.forEach((item) => {
-        const key = getMemberDedupeKey(item);
-        if (!map.has(key)) {
-          map.set(key, { ...item, duplicateCount: item.duplicateCount || 1 });
-          return;
+        if (adminBtn) {
+          adminBtn.classList.add('border-navy-900', 'text-navy-900');
+          adminBtn.classList.remove('border-transparent', 'text-slate-500');
         }
 
-        duplicatesFound++;
-        const existing = map.get(key);
-        const statusRank = { Active: 3, Approved: 2, Pending: 1 };
-        const existingRank = statusRank[existing.officeStatus] || 0;
-        const incomingRank = statusRank[item.officeStatus] || 0;
-
-        // Keep the record with higher approval status or richer office/form details
-        const primary = incomingRank > existingRank ? { ...item } : { ...existing };
-        const secondary = incomingRank > existingRank ? existing : item;
-
-        Object.keys(secondary).forEach((k) => {
-          if (!primary[k] && secondary[k]) {
-            primary[k] = secondary[k];
-          }
-        });
-        primary.duplicateCount = (existing.duplicateCount || 1) + (item.duplicateCount || 1);
-        map.set(key, primary);
-      });
-
-      return {
-        uniqueRecords: Array.from(map.values()),
-        duplicatesRemoved: duplicatesFound
-      };
-    }
-
-    function safeCreateIcons() {
-      try {
-        if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
-          lucide.createIcons();
-        }
-      } catch (e) {
-        console.warn('Lucide icons initialization skipped:', e);
-      }
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-      try {
-        safeCreateIcons();
-        setDefaultDates();
-        initSignatureCanvas();
-        loadRecords();
         syncAdminGateUI();
-        updateBadgeAndStats();
-
-        const webhookInput = document.getElementById('webhookUrlInput');
-        if (webhookInput) {
-          webhookInput.value = getActiveWebhookUrl();
-        }
-
-        if (isAdminSessionActive()) {
+        if (isAdminSessionActive() && typeof renderRecordsTable === 'function') {
           renderRecordsTable();
-          fetchRecordsFromGoogleSheet(false);
+          if (typeof fetchRecordsFromGoogleSheet === 'function') {
+            fetchRecordsFromGoogleSheet(false);
+          }
         }
-      } catch (err) {
-        console.error('Initialization error:', err);
+      } else {
+        adminView.classList.add('hidden');
+        formView.classList.remove('hidden');
+
+        if (adminBtn) {
+          adminBtn.classList.remove('border-navy-900', 'text-navy-900');
+          adminBtn.classList.add('border-transparent', 'text-slate-500');
+        }
+        if (formBtn) {
+          formBtn.classList.add('border-navy-900', 'text-navy-900');
+          formBtn.classList.remove('border-transparent', 'text-slate-500');
+        }
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Also attach direct event listener on DOMContentLoaded as a fail-safe
+    document.addEventListener('DOMContentLoaded', () => {
+      const adminBtn = document.getElementById('tab-admin-btn');
+      const formBtn = document.getElementById('tab-form-btn');
+      if (adminBtn) {
+        adminBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          switchTab('admin');
+        });
+      }
+      if (formBtn) {
+        formBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          switchTab('form');
+        });
       }
     });
 
-    function setDefaultDates() {
-      const declDateEl = document.getElementById('declDate');
-      if (declDateEl && !declDateEl.value) {
-        const today = new Date();
-        const yyyy = today.getFullYear();
-        const mm = String(today.getMonth() + 1).padStart(2, '0');
-        const dd = String(today.getDate()).padStart(2, '0');
-        declDateEl.value = `${yyyy}-${mm}-${dd}`;
+    function isAdminSessionActive() {
+      if (inMemoryAdminAuthenticated) return true;
+      try {
+        return sessionStorage.getItem(ADMIN_AUTH_KEY) === 'true';
+      } catch (e) {
+        return false;
       }
     }
 
-    function initSignatureCanvas() {
+    function syncAdminGateUI() {
+      const gate = document.getElementById('admin-login-gate');
+      const content = document.getElementById('admin-protected-content');
+      const sessionBadge = document.getElementById('admin-session-badge');
+      const lockIcon = document.getElementById('admin-lock-icon');
+      const active = isAdminSessionActive();
+
+      if (gate) gate.classList.toggle('hidden', active);
+      if (content) content.classList.toggle('hidden', !active);
+      if (sessionBadge) {
+        sessionBadge.classList.toggle('hidden', !active);
+        sessionBadge.classList.toggle('inline-flex', active);
+      }
+      if (lockIcon) {
+        lockIcon.setAttribute('data-lucide', active ? 'unlock' : 'lock');
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      }
+    }
+
+    function handleAdminLogin(e) {
+      e.preventDefault();
+      const user = (document.getElementById('adminUsername')?.value || '').trim().toLowerCase();
+      const pass = (document.getElementById('adminPassword')?.value || '').trim();
+      const errEl = document.getElementById('admin-login-error');
+
+      if (user === 'vedike_admin' && pass === 'SGRB@2026') {
+        inMemoryAdminAuthenticated = true;
+        try {
+          sessionStorage.setItem(ADMIN_AUTH_KEY, 'true');
+        } catch (err) {
+          // Safe fallback in restricted browser storage
+        }
+        if (errEl) errEl.classList.add('hidden');
+        syncAdminGateUI();
+        renderRecordsTable();
+        fetchRecordsFromGoogleSheet(false);
+        showToast('Admin Database unlocked.', 'success');
+      } else {
+        if (errEl) errEl.classList.remove('hidden');
+      }
+    }
+
+    function logoutAdmin() {
+      inMemoryAdminAuthenticated = false;
+      try {
+        sessionStorage.removeItem(ADMIN_AUTH_KEY);
+      } catch (err) {}
+      syncAdminGateUI();
+      showToast('Admin session locked.', 'info');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        error: 'bg-red-600 text-white border-red-500',
+        warning: 'bg-amber-500 text-navy-900 border-amber-400',
+        info: 'bg-navy-900 text-white border-navy-700'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto rounded-xl border px-4 py-3 text-xs font-semibold shadow-lg transition-all ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 4000);
+    }
+
+    function getWebhookUrl() {
+      try {
+        return (localStorage.getItem(WEBHOOK_KEY) || '').trim() || DEFAULT_WEBHOOK_URL;
+      } catch (e) {
+        return DEFAULT_WEBHOOK_URL;
+      }
+    }
+
+    function saveWebhookUrl() {
+      const input = document.getElementById('webhookUrlInput');
+      const url = (input?.value || '').trim();
+      if (url) {
+        try { localStorage.setItem(WEBHOOK_KEY, url); } catch (e) {}
+        showToast('Webhook URL saved. Syncing now...', 'success');
+        fetchRecordsFromGoogleSheet(true);
+      }
+    }
+
+    function toggleGuideModal(show) {
+      const modal = document.getElementById('guide-modal');
+      const input = document.getElementById('webhookUrlInput');
+      if (input) input.value = getWebhookUrl();
+      if (modal) modal.classList.toggle('hidden', !show);
+    }
+
+    function copyAppsScript() {
+      const code = document.getElementById('apps-script-code')?.innerText || '';
+      const ta = document.createElement('textarea');
+      ta.value = code;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Two-Way Apps Script copied to clipboard!', 'success');
+    }
+
+    function getLocalRecords() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return sanitizeRecordsList(Array.isArray(parsed) ? parsed : []);
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveLocalRecords(list) {
+      const cleaned = sanitizeRecordsList(list);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cleaned));
+      } catch (e) {}
+      updateCountBadge(cleaned.length);
+      return cleaned;
+    }
+
+    function updateCountBadge(count) {
+      const badge = document.getElementById('member-count-badge');
+      if (!badge) return;
+      badge.textContent = count;
+      badge.classList.toggle('hidden', count === 0);
+    }
+
+    function sanitizeRecordsList(records) {
+      const rank = { Active: 3, Approved: 2, Pending: 1 };
+      const map = new Map();
+
+      for (const item of records) {
+        const rec = { ...item };
+        const rawRec = String(rec.officeReceiptNo || '').trim();
+        let rawStat = String(rec.officeStatus || 'Pending').trim();
+
+        if (/^(approved|spproved|active|pending)$/i.test(rawRec)) {
+          if (!rawStat || rawStat === 'Pending') {
+            rawStat = /active/i.test(rawRec) ? 'Active' : (/pend/i.test(rawRec) ? 'Pending' : 'Approved');
+          }
+          rec.officeReceiptNo = '';
+        }
+        rec.officeStatus = rawStat || 'Pending';
+
+        const nameKey = String(rec.depositorName || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        const mobKey = String(rec.mobile || '').replace(/\D/g, '').slice(-10);
+        const key = `${nameKey}|${mobKey}`;
+
+        if (!nameKey && !mobKey) continue;
+
+        if (!map.has(key)) {
+          rec._duplicateCount = 1;
+          map.set(key, rec);
+        } else {
+          const existing = map.get(key);
+          const exRank = rank[existing.officeStatus] || 0;
+          const newRank = rank[rec.officeStatus] || 0;
+          const primary = newRank > exRank ? rec : existing;
+          const secondary = newRank > exRank ? existing : rec;
+
+          for (const k of Object.keys(secondary)) {
+            if (!primary[k] && secondary[k]) primary[k] = secondary[k];
+          }
+          primary._duplicateCount = (existing._duplicateCount || 1) + 1;
+          map.set(key, primary);
+        }
+      }
+      return Array.from(map.values());
+    }
+
+    // Form Helpers
+    let pendingDocuments = [];
+    let signatureMode = 'draw';
+    let scannedSignatureDataUrl = '';
+    let hasDrawnSignature = false;
+    let duplicateOverrideAllowed = false;
+    let isSubmittingForm = false;
+
+    function calculateAgeAndSeniorStatus() {
+      const dobVal = document.getElementById('dob')?.value;
+      const indicator = document.getElementById('age-indicator');
+      const seniorCheck = document.getElementById('statusSeniorCitizen');
+      if (!dobVal) return;
+
+      const birth = new Date(dobVal);
+      const today = new Date();
+      let age = today.getFullYear() - birth.getFullYear();
+      const m = today.getMonth() - birth.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+
+      if (indicator) {
+        indicator.textContent = `Calculated Age: ${age} years`;
+        indicator.classList.remove('hidden');
+      }
+      if (seniorCheck && age >= 65) {
+        seniorCheck.checked = true;
+      }
+    }
+
+    function handleOccupationChange() {
+      const selected = document.querySelector('input[name="occupationType"]:checked')?.value || '';
+      const label = document.getElementById('occupationDetailsLabel');
+      if (!label) return;
+      if (selected === 'Retired') {
+        label.textContent = 'Retired — Department & Last Post Held';
+      } else if (selected === 'Business') {
+        label.textContent = 'Business — Nature of Business & Firm Details';
+      } else if (selected === 'Profession') {
+        label.textContent = 'Profession — Qualification & Practice Details';
+      } else {
+        label.textContent = 'Occupation Particulars / Department & Post Held';
+      }
+    }
+
+    function toggleOtherProfInput() {
+      const checked = document.getElementById('profOthersCheck')?.checked;
+      document.getElementById('otherProfContainer')?.classList.toggle('hidden', !checked);
+    }
+
+    function toggleVehicleDetails(enabled) {
+      const input = document.getElementById('vehicleDetails');
+      if (!input) return;
+      input.disabled = !enabled;
+      if (!enabled) input.value = '';
+    }
+
+    function toggleOfficeSection() {
+      const body = document.getElementById('office-use-body');
+      const chev = document.getElementById('office-chevron');
+      if (body) body.classList.toggle('hidden');
+      if (chev) chev.classList.toggle('rotate-180');
+    }
+
+    function handleDocumentUpload(e) {
+      const files = Array.from(e.target.files || []);
+      const category = document.getElementById('docCategorySelect')?.value || 'Document';
+      files.forEach(file => {
+        pendingDocuments.push({ category, name: file.name, size: file.size });
+      });
+      renderPendingDocuments();
+    }
+
+    function renderPendingDocuments() {
+      const wrap = document.getElementById('uploaded-docs-preview');
+      const grid = document.getElementById('uploaded-docs-grid');
+      const countEl = document.getElementById('uploaded-docs-count');
+      if (!wrap || !grid || !countEl) return;
+
+      countEl.textContent = pendingDocuments.length;
+      wrap.classList.toggle('hidden', pendingDocuments.length === 0);
+      grid.innerHTML = pendingDocuments.map((doc, idx) => `
+        <div class="bg-white border border-slate-200 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs">
+          <div class="min-w-0">
+            <span class="block font-bold text-navy-900 truncate">${escapeHtml(doc.category)}</span>
+            <span class="block text-slate-500 truncate">${escapeHtml(doc.name)}</span>
+          </div>
+          <button type="button" onclick="removePendingDoc(${idx})" class="text-red-600 hover:text-red-800 font-bold px-1.5">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function removePendingDoc(idx) {
+      pendingDocuments.splice(idx, 1);
+      renderPendingDocuments();
+    }
+
+    function clearPendingDocuments() {
+      pendingDocuments = [];
+      const input = document.getElementById('docFileInput');
+      if (input) input.value = '';
+      renderPendingDocuments();
+    }
+
+    // Signature Pad Setup
+    function initSignaturePad() {
       const canvas = document.getElementById('signatureCanvas');
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+      let drawing = false;
 
       function resizeCanvas() {
         const rect = canvas.getBoundingClientRect();
@@ -1585,51 +1856,45 @@ function doPost(e) {
           canvas.height = rect.height;
           ctx.lineWidth = 2.2;
           ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
           ctx.strokeStyle = '#0F2342';
         }
       }
-
       resizeCanvas();
       window.addEventListener('resize', resizeCanvas);
 
-      function getCoords(e) {
+      function getPos(evt) {
         const rect = canvas.getBoundingClientRect();
-        const clientX = e.touches && e.touches.length ? e.touches[0].clientX : e.clientX;
-        const clientY = e.touches && e.touches.length ? e.touches[0].clientY : e.clientY;
-        return {
-          x: clientX - rect.left,
-          y: clientY - rect.top
-        };
+        const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+        const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+        return { x: clientX - rect.left, y: clientY - rect.top };
       }
 
-      function startDraw(e) {
-        isDrawingSignature = true;
+      function startDraw(evt) {
+        drawing = true;
         hasDrawnSignature = true;
-        const placeholder = document.getElementById('sigCanvasPlaceholder');
-        if (placeholder) placeholder.classList.add('hidden');
-        const pos = getCoords(e);
+        document.getElementById('sigCanvasPlaceholder')?.classList.add('hidden');
+        const pos = getPos(evt);
         ctx.beginPath();
         ctx.moveTo(pos.x, pos.y);
       }
 
-      function draw(e) {
-        if (!isDrawingSignature) return;
-        if (e.cancelable) e.preventDefault();
-        const pos = getCoords(e);
+      function moveDraw(evt) {
+        if (!drawing) return;
+        evt.preventDefault();
+        const pos = getPos(evt);
         ctx.lineTo(pos.x, pos.y);
         ctx.stroke();
       }
 
       function endDraw() {
-        isDrawingSignature = false;
+        drawing = false;
       }
 
       canvas.addEventListener('mousedown', startDraw);
-      canvas.addEventListener('mousemove', draw);
+      canvas.addEventListener('mousemove', moveDraw);
       window.addEventListener('mouseup', endDraw);
       canvas.addEventListener('touchstart', startDraw, { passive: false });
-      canvas.addEventListener('touchmove', draw, { passive: false });
+      canvas.addEventListener('touchmove', moveDraw, { passive: false });
       canvas.addEventListener('touchend', endDraw);
     }
 
@@ -1640,18 +1905,20 @@ function doPost(e) {
       const drawBtn = document.getElementById('sig-mode-draw-btn');
       const uploadBtn = document.getElementById('sig-mode-upload-btn');
 
-      if (!drawPanel || !uploadPanel || !drawBtn || !uploadBtn) return;
-
       if (mode === 'draw') {
-        drawPanel.classList.remove('hidden');
-        uploadPanel.classList.add('hidden');
-        drawBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-navy-900 text-white shadow-xs transition';
-        uploadBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:text-navy-900 transition';
+        drawPanel?.classList.remove('hidden');
+        uploadPanel?.classList.add('hidden');
+        drawBtn?.classList.add('bg-navy-900', 'text-white', 'shadow-xs');
+        drawBtn?.classList.remove('text-slate-700');
+        uploadBtn?.classList.remove('bg-navy-900', 'text-white', 'shadow-xs');
+        uploadBtn?.classList.add('text-slate-700');
       } else {
-        drawPanel.classList.add('hidden');
-        uploadPanel.classList.remove('hidden');
-        uploadBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-navy-900 text-white shadow-xs transition';
-        drawBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:text-navy-900 transition';
+        uploadPanel?.classList.remove('hidden');
+        drawPanel?.classList.add('hidden');
+        uploadBtn?.classList.add('bg-navy-900', 'text-white', 'shadow-xs');
+        uploadBtn?.classList.remove('text-slate-700');
+        drawBtn?.classList.remove('bg-navy-900', 'text-white', 'shadow-xs');
+        drawBtn?.classList.add('text-slate-700');
       }
     }
 
@@ -1659,27 +1926,21 @@ function doPost(e) {
       const canvas = document.getElementById('signatureCanvas');
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-      }
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
       hasDrawnSignature = false;
-      const placeholder = document.getElementById('sigCanvasPlaceholder');
-      if (placeholder) placeholder.classList.remove('hidden');
+      document.getElementById('sigCanvasPlaceholder')?.classList.remove('hidden');
     }
 
-    function handleScannedSignatureUpload(event) {
-      const file = event && event.target && event.target.files ? event.target.files[0] : null;
+    function handleScannedSignatureUpload(e) {
+      const file = e.target.files?.[0];
       if (!file) return;
-      const nameEl = document.getElementById('scannedSigFileName');
-      if (nameEl) nameEl.textContent = file.name;
-
+      document.getElementById('scannedSigFileName').textContent = file.name;
       const reader = new FileReader();
-      reader.onload = function(e) {
-        scannedSignatureDataUrl = e.target.result || '';
-        const previewImg = document.getElementById('scannedSigPreviewImg');
-        const previewBox = document.getElementById('scannedSigPreviewBox');
-        if (previewImg) previewImg.src = scannedSignatureDataUrl;
-        if (previewBox) previewBox.classList.remove('hidden');
+      reader.onload = () => {
+        scannedSignatureDataUrl = reader.result;
+        const img = document.getElementById('scannedSigPreviewImg');
+        if (img) img.src = scannedSignatureDataUrl;
+        document.getElementById('scannedSigPreviewBox')?.classList.remove('hidden');
       };
       reader.readAsDataURL(file);
     }
@@ -1687,584 +1948,180 @@ function doPost(e) {
     function clearScannedSignature() {
       scannedSignatureDataUrl = '';
       const input = document.getElementById('scannedSigInput');
-      const nameEl = document.getElementById('scannedSigFileName');
-      const previewBox = document.getElementById('scannedSigPreviewBox');
       if (input) input.value = '';
-      if (nameEl) nameEl.textContent = 'No file selected';
-      if (previewBox) previewBox.classList.add('hidden');
+      document.getElementById('scannedSigFileName').textContent = 'No file selected';
+      document.getElementById('scannedSigPreviewBox')?.classList.add('hidden');
     }
 
-    function getSignatureCapture() {
-      if (signatureMode === 'upload' && scannedSignatureDataUrl) {
-        return { mode: 'Scanned Image', dataUrl: scannedSignatureDataUrl };
-      }
-      const canvas = document.getElementById('signatureCanvas');
-      if (canvas && hasDrawnSignature) {
-        return { mode: 'Digital Pad', dataUrl: canvas.toDataURL('image/png') };
-      }
-      return { mode: 'Typed Name Only', dataUrl: '' };
-    }
+    async function checkExistingMembershipInSheet() {
+      const name = (document.getElementById('depositorName')?.value || '').trim();
+      const mobile = (document.getElementById('mobile')?.value || '').replace(/\D/g, '').slice(-10);
+      const banner = document.getElementById('duplicate-member-banner');
+      const detailsEl = document.getElementById('duplicate-member-details');
+      if (!banner || !detailsEl || (mobile.length !== 10 && name.length < 3)) return false;
 
-    function loadRecords() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) {
-            records = parsed;
-            return;
-          }
-        }
-      } catch (e) {
-        console.warn('Could not load saved records from localStorage:', e);
-      }
-      records = [];
-    }
-
-    function saveRecords() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-      } catch (e) {
-        console.warn('Could not persist records to localStorage:', e);
-      }
-      updateBadgeAndStats();
-    }
-
-    function getActiveWebhookUrl() {
-      try {
-        const customWebhook = (localStorage.getItem(WEBHOOK_KEY) || '').trim();
-        if (customWebhook && customWebhook.startsWith('https://script.google.com/') && customWebhook.endsWith('/exec')) {
-          return customWebhook;
-        }
-      } catch (e) {
-        console.warn('Could not read custom webhook URL from localStorage:', e);
-      }
-      return DEFAULT_WEBHOOK_URL;
-    }
-
-    function saveWebhookUrl() {
-      const inputEl = document.getElementById('webhookUrlInput');
-      const url = inputEl ? inputEl.value.trim() : '';
-      if (!url) {
-        try { localStorage.removeItem(WEBHOOK_KEY); } catch (e) {}
-        if (inputEl) inputEl.value = DEFAULT_WEBHOOK_URL;
-        showToast('Restored default live Google Sheet Webhook URL.', 'info');
-        return;
-      }
-      if (!url.startsWith('https://script.google.com/') || !url.endsWith('/exec')) {
-        showToast('Please paste a valid Google Apps Script Web App URL ending in /exec', 'error');
-        return;
-      }
-      try {
-        localStorage.setItem(WEBHOOK_KEY, url);
-      } catch (e) {
-        showToast('Warning: Browser blocked saving URL permanently. Please also update DEFAULT_WEBHOOK_URL in index.html.', 'error');
-      }
-      showToast('Live Cloud Webhook URL saved! Syncing rows now...');
-      toggleGuideModal(false);
-      fetchRecordsFromGoogleSheet(true);
-    }
-
-    function showToast(message, type = 'success') {
-      const container = document.getElementById('toast-container');
-      if (!container) return;
-      const toast = document.createElement('div');
-      const colors = {
-        success: 'bg-emerald-700 text-white border-emerald-500',
-        error: 'bg-red-700 text-white border-red-500',
-        info: 'bg-navy-900 text-white border-navy-700'
-      };
-      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-semibold transition-all ${colors[type] || colors.info}`;
-      toast.textContent = message;
-      container.appendChild(toast);
-      setTimeout(() => {
-        toast.remove();
-      }, 4200);
-    }
-
-    function switchTab(tab) {
-      const formView = document.getElementById('view-form');
-      const adminView = document.getElementById('view-admin');
-      const formBtn = document.getElementById('tab-form-btn');
-      const adminBtn = document.getElementById('tab-admin-btn');
-
-      if (!formView || !adminView || !formBtn || !adminBtn) return;
-
-      if (tab === 'form') {
-        formView.classList.remove('hidden');
-        adminView.classList.add('hidden');
-        formBtn.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-3.5 border-b-2 border-navy-900 text-navy-900 font-semibold text-sm transition-colors';
-        adminBtn.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-3.5 border-b-2 border-transparent text-slate-500 hover:text-navy-900 font-semibold text-sm transition-colors';
-      } else {
-        formView.classList.add('hidden');
-        adminView.classList.remove('hidden');
-        adminBtn.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-3.5 border-b-2 border-navy-900 text-navy-900 font-semibold text-sm transition-colors';
-        formBtn.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-3.5 border-b-2 border-transparent text-slate-500 hover:text-navy-900 font-semibold text-sm transition-colors';
-        syncAdminGateUI();
-        if (isAdminSessionActive()) {
-          renderRecordsTable();
-          fetchRecordsFromGoogleSheet(false);
-        }
-      }
-      safeCreateIcons();
-    }
-
-    function isAdminSessionActive() {
-      try {
-        return sessionStorage.getItem(ADMIN_AUTH_KEY) === 'true';
-      } catch (e) {
-        return false;
-      }
-    }
-
-    function syncAdminGateUI() {
-      const active = isAdminSessionActive();
-      const gate = document.getElementById('admin-login-gate');
-      const content = document.getElementById('admin-protected-content');
-      const badge = document.getElementById('admin-session-badge');
-      if (gate) gate.classList.toggle('hidden', active);
-      if (content) content.classList.toggle('hidden', !active);
-      if (badge) {
-        badge.classList.toggle('hidden', !active);
-        badge.classList.toggle('flex', active);
-      }
-    }
-
-    function handleAdminLogin(e) {
-      e.preventDefault();
-      const userEl = document.getElementById('adminUsername');
-      const passEl = document.getElementById('adminPassword');
-      const errEl = document.getElementById('admin-login-error');
-      const user = userEl ? userEl.value.trim() : '';
-      const pass = passEl ? passEl.value.trim() : '';
-
-      if (user === 'vedike_admin' && pass === 'SGRB@2026') {
-        try { sessionStorage.setItem(ADMIN_AUTH_KEY, 'true'); } catch (err) {}
-        if (errEl) errEl.classList.add('hidden');
-        syncAdminGateUI();
-        renderRecordsTable();
-        fetchRecordsFromGoogleSheet(true);
-        showToast('Admin authenticated successfully.');
-      } else {
-        if (errEl) errEl.classList.remove('hidden');
-      }
-    }
-
-    function logoutAdmin() {
-      try { sessionStorage.removeItem(ADMIN_AUTH_KEY); } catch (err) {}
-      syncAdminGateUI();
-      showToast('Admin session locked.', 'info');
-    }
-
-    function calculateAgeAndSeniorStatus() {
-      const dobInput = document.getElementById('dob');
-      const indicator = document.getElementById('age-indicator');
-      const seniorCheck = document.getElementById('statusSeniorCitizen');
-      if (!dobInput || !dobInput.value) return;
-
-      const dob = new Date(dobInput.value);
-      const today = new Date();
-      let age = today.getFullYear() - dob.getFullYear();
-      const m = today.getMonth() - dob.getMonth();
-      if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
-        age--;
-      }
-
-      if (indicator && !isNaN(age) && age >= 0) {
-        indicator.textContent = `Calculated Age: ${age} years`;
-        indicator.classList.remove('hidden');
-      }
-      if (seniorCheck && age > 65) {
-        seniorCheck.checked = true;
-      }
-    }
-
-    function handleOccupationChange() {
-      const selected = document.querySelector('input[name="occupationType"]:checked');
-      const label = document.getElementById('occupationDetailsLabel');
-      if (!selected || !label) return;
-      if (selected.value === 'Retired') {
-        label.textContent = 'Department & Post Held Before Retirement';
-      } else if (selected.value === 'Business') {
-        label.textContent = 'Nature of Business & Organization Name';
-      } else if (selected.value === 'Profession') {
-        label.textContent = 'Professional Qualification & Practice Details';
-      } else {
-        label.textContent = 'Occupation Particulars / Additional Details';
-      }
-    }
-
-    function toggleOtherProfInput() {
-      const check = document.getElementById('profOthersCheck');
-      const container = document.getElementById('otherProfContainer');
-      if (check && container) {
-        container.classList.toggle('hidden', !check.checked);
-      }
-    }
-
-    function toggleVehicleDetails(enable) {
-      const input = document.getElementById('vehicleDetails');
-      if (input) {
-        input.disabled = !enable;
-        if (!enable) input.value = '';
-      }
-    }
-
-    function toggleOfficeSection() {
-      const body = document.getElementById('office-use-body');
-      const chevron = document.getElementById('office-chevron');
-      if (body) body.classList.toggle('hidden');
-      if (chevron) chevron.classList.toggle('rotate-180');
-    }
-
-    function toggleGuideModal(show) {
-      const modal = document.getElementById('guide-modal');
-      if (modal) modal.classList.toggle('hidden', !show);
-      safeCreateIcons();
-    }
-
-    function closeDetailModal() {
-      const modal = document.getElementById('detail-modal');
-      if (modal) modal.classList.add('hidden');
-    }
-
-    function copyAppsScript() {
-      const codeEl = document.getElementById('apps-script-code');
-      if (!codeEl) return;
-      const textarea = document.createElement('textarea');
-      textarea.value = codeEl.textContent;
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand('copy');
-      document.body.removeChild(textarea);
-      showToast('Two-Way Apps Script copied to clipboard!');
-    }
-
-    function handleDocumentUpload(event) {
-      const files = event && event.target && event.target.files ? Array.from(event.target.files) : [];
-      const catEl = document.getElementById('docCategorySelect');
-      const category = catEl ? catEl.value : 'Supporting Document';
-
-      files.forEach(file => {
-        pendingDocuments.push({
-          category,
-          name: file.name,
-          sizeKB: Math.max(1, Math.round(file.size / 1024))
-        });
+      // Check local cache first
+      const localMatch = getLocalRecords().find(r => {
+        const rMob = String(r.mobile || '').replace(/\D/g, '').slice(-10);
+        const rName = String(r.depositorName || '').trim().toLowerCase();
+        return (mobile.length === 10 && rMob === mobile) || (name.length >= 3 && rName === name.toLowerCase());
       });
 
-      if (event && event.target) event.target.value = '';
-      renderPendingDocuments();
-    }
-
-    function renderPendingDocuments() {
-      const wrapper = document.getElementById('uploaded-docs-preview');
-      const grid = document.getElementById('uploaded-docs-grid');
-      const countEl = document.getElementById('uploaded-docs-count');
-      if (!wrapper || !grid || !countEl) return;
-
-      countEl.textContent = pendingDocuments.length;
-      if (pendingDocuments.length === 0) {
-        wrapper.classList.add('hidden');
-        grid.innerHTML = '';
-        return;
+      if (localMatch) {
+        detailsEl.innerHTML = `<strong>${escapeHtml(localMatch.depositorName)}</strong> (Mobile: ${escapeHtml(localMatch.mobile)}) is already registered with Status: <strong>${escapeHtml(localMatch.officeStatus || 'Pending')}</strong>${localMatch.officeMembershipNo ? ` | Membership No: <strong>${escapeHtml(localMatch.officeMembershipNo)}</strong>` : ''}${localMatch.officeReceiptNo ? ` | Receipt No: <strong>${escapeHtml(localMatch.officeReceiptNo)}</strong>` : ''}.`;
+        banner.classList.remove('hidden');
+        return true;
       }
 
-      wrapper.classList.remove('hidden');
-      grid.innerHTML = pendingDocuments.map((doc, idx) => `
-        <div class="bg-white border border-slate-200 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs">
-          <div class="min-w-0">
-            <span class="block font-bold text-navy-900 truncate">${doc.category}</span>
-            <span class="block text-slate-500 truncate">${doc.name} (${doc.sizeKB} KB)</span>
-          </div>
-          <button type="button" onclick="removePendingDocument(${idx})" class="text-red-600 hover:text-red-800 font-bold px-1.5">✕</button>
-        </div>
-      `).join('');
+      try {
+        const webhookUrl = getWebhookUrl();
+        const url = `${webhookUrl}?action=checkDuplicate&name=${encodeURIComponent(name)}&mobile=${encodeURIComponent(mobile)}`;
+        const res = await fetch(url);
+        const json = await res.json();
+        if (json && json.exists && json.record) {
+          const rec = json.record;
+          detailsEl.innerHTML = `<strong>${escapeHtml(rec.depositorName)}</strong> (Mobile: ${escapeHtml(rec.mobile)}) already exists in Google Sheet with Status: <strong>${escapeHtml(rec.officeStatus || 'Pending')}</strong>${rec.officeMembershipNo ? ` | Membership No: <strong>${escapeHtml(rec.officeMembershipNo)}</strong>` : ''}${rec.officeReceiptNo ? ` | Receipt No: <strong>${escapeHtml(rec.officeReceiptNo)}</strong>` : ''}.`;
+          banner.classList.remove('hidden');
+          return true;
+        }
+      } catch (err) {
+        // Ignore network errors during live check
+      }
+      return false;
     }
 
-    function removePendingDocument(idx) {
-      pendingDocuments.splice(idx, 1);
-      renderPendingDocuments();
+    function acknowledgeDuplicateOverride() {
+      duplicateOverrideAllowed = true;
+      document.getElementById('duplicate-member-banner')?.classList.add('hidden');
+      showToast('Update mode enabled. Submitting will update your existing record.', 'info');
     }
 
-    function clearPendingDocuments() {
-      pendingDocuments = [];
-      renderPendingDocuments();
-    }
-
-    function resetApplicationForm() {
-      const form = document.getElementById('depositor-form');
-      if (form) form.reset();
-      detectedExistingMember = null;
-      allowDuplicateUpdateOverride = false;
-      lastCheckedLookupKey = '';
-      const dupBanner = document.getElementById('duplicate-member-banner');
-      if (dupBanner) dupBanner.classList.add('hidden');
-      clearPendingDocuments();
-      clearSignatureCanvas();
-      clearScannedSignature();
-      toggleVehicleDetails(false);
-      toggleOtherProfInput();
-      setDefaultDates();
-      const indicator = document.getElementById('age-indicator');
-      if (indicator) indicator.classList.add('hidden');
-      showToast('Application form cleared.', 'info');
-    }
-
-    async function handleFormSubmit(event) {
-      event.preventDefault();
+    async function handleFormSubmit(e) {
+      e.preventDefault();
       if (isSubmittingForm) return;
 
-      const submitBtn = document.getElementById('submit-application-btn');
-      const submitLabel = document.getElementById('submit-application-label');
-      isSubmittingForm = true;
-      if (submitBtn) submitBtn.disabled = true;
-      if (submitLabel) submitLabel.textContent = 'Checking Existing Membership...';
-
-      try {
-        // Live check against Google Sheet before saving to alert member if membership already exists
-        const existingMatch = await checkExistingMembershipInSheet(true);
-        if (existingMatch && !allowDuplicateUpdateOverride) {
-          const banner = document.getElementById('duplicate-member-banner');
-          if (banner) {
-            banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }
-          showToast(
-            `Membership already exists for ${existingMatch.depositorName} (Status: ${existingMatch.officeStatus || 'Pending'}). No duplicate created!`,
-            'info'
-          );
+      if (!duplicateOverrideAllowed) {
+        const exists = await checkExistingMembershipInSheet();
+        if (exists) {
+          showToast('Existing application found! Review the yellow notice above.', 'warning');
           return;
         }
+      }
 
-        if (submitLabel) submitLabel.textContent = 'Submitting & Saving to Registry...';
-        const dobVal = (document.getElementById('dob')?.value || '').trim();
-        let ageVal = '';
-        if (dobVal) {
-          const dob = new Date(dobVal);
-          const today = new Date();
-          let age = today.getFullYear() - dob.getFullYear();
-          const m = today.getMonth() - dob.getMonth();
-          if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
-          if (!isNaN(age) && age >= 0) ageVal = String(age);
-        }
+      isSubmittingForm = true;
+      const btn = document.getElementById('submit-application-btn');
+      const label = document.getElementById('submit-application-label');
+      if (btn) btn.disabled = true;
+      if (label) label.textContent = 'Saving to Google Sheet...';
 
-        const statusList = Array.from(document.querySelectorAll('input[name="statusCategory"]:checked')).map(el => el.value);
-        const accountList = Array.from(document.querySelectorAll('input[name="accountTypes"]:checked')).map(el => el.value);
-        const profList = Array.from(document.querySelectorAll('input[name="professionSpec"]:checked')).map(el => {
-          if (el.value === 'Others') {
-            const otherText = (document.getElementById('professionOtherText')?.value || '').trim();
-            return otherText ? `Others (${otherText})` : 'Others';
-          }
-          return el.value;
-        });
+      try {
+        const statusCats = Array.from(document.querySelectorAll('input[name="statusCategory"]:checked')).map(c => c.value).join(', ');
+        const accountTypes = Array.from(document.querySelectorAll('input[name="accountTypes"]:checked')).map(c => c.value).join(', ');
+        const profSpecs = Array.from(document.querySelectorAll('input[name="professionSpec"]:checked')).map(c => c.value);
+        const otherProf = (document.getElementById('professionOtherText')?.value || '').trim();
+        if (otherProf) profSpecs.push(`Other: ${otherProf}`);
 
-        const occRadio = document.querySelector('input[name="occupationType"]:checked');
-        const infraOffice = document.querySelector('input[name="infraOffice"]:checked')?.value || 'No';
-        const infraMeeting = document.querySelector('input[name="infraMeeting"]:checked')?.value || 'No';
-        const infraVehicle = document.querySelector('input[name="infraVehicle"]:checked')?.value || 'No';
-        const vehicleDetails = (document.getElementById('vehicleDetails')?.value || '').trim();
-        const sigCapture = getSignatureCapture();
+        const vehicleRadio = document.querySelector('input[name="infraVehicle"]:checked')?.value || 'No';
+        const vehicleDet = (document.getElementById('vehicleDetails')?.value || '').trim();
+        const ageText = (document.getElementById('age-indicator')?.textContent || '').replace('Calculated Age: ', '').replace(' years', '');
 
         const record = {
-          id: 'REC-' + Date.now(),
           submittedAt: new Date().toLocaleString('en-IN'),
           depositorName: (document.getElementById('depositorName')?.value || '').trim(),
           fatherName: (document.getElementById('fatherName')?.value || '').trim(),
-          dob: dobVal,
-          age: ageVal,
-          statusCategory: statusList.join(', '),
+          dob: document.getElementById('dob')?.value || '',
+          age: ageText,
+          statusCategory: statusCats,
           postalAddress: (document.getElementById('postalAddress')?.value || '').trim(),
           landline: (document.getElementById('landline')?.value || '').trim(),
           mobile: (document.getElementById('mobile')?.value || '').trim(),
           email: (document.getElementById('email')?.value || '').trim(),
-          occupationType: occRadio ? occRadio.value : '',
+          occupationType: document.querySelector('input[name="occupationType"]:checked')?.value || '',
           occupationDetails: (document.getElementById('occupationDetails')?.value || '').trim(),
           partAAssistance: (document.getElementById('partAAssistance')?.value || '').trim(),
-          accountTypes: accountList.join(', '),
+          accountTypes: accountTypes,
           uploadedDocTypes: pendingDocuments.map(d => d.category).join(', '),
           uploadedDocNames: pendingDocuments.map(d => d.name).join(', '),
           businessNature: (document.getElementById('businessNature')?.value || '').trim(),
           businessAssist: (document.getElementById('businessAssist')?.value || '').trim(),
-          professionSpec: profList.join(', '),
+          professionSpec: profSpecs.join(', '),
           professionExperienceAssist: (document.getElementById('professionExperienceAssist')?.value || '').trim(),
-          infraOffice,
-          infraMeeting,
-          infraVehicleFull: infraVehicle === 'Yes' && vehicleDetails ? `Yes (${vehicleDetails})` : infraVehicle,
+          infraOffice: document.querySelector('input[name="infraOffice"]:checked')?.value || 'No',
+          infraMeeting: document.querySelector('input[name="infraMeeting"]:checked')?.value || 'No',
+          infraVehicleFull: vehicleRadio === 'Yes' && vehicleDet ? `Yes (${vehicleDet})` : vehicleRadio,
           membershipType: document.getElementById('membershipType')?.value || 'Life Membership',
           declPlace: (document.getElementById('declPlace')?.value || '').trim(),
           declDate: document.getElementById('declDate')?.value || '',
           signatureName: (document.getElementById('signatureName')?.value || '').trim(),
-          signatureMode: sigCapture.mode,
           officeReceiptNo: (document.getElementById('officeReceiptNo')?.value || '').trim(),
           officeAmount: (document.getElementById('officeAmount')?.value || '').trim(),
           officeMembershipNo: (document.getElementById('officeMembershipNo')?.value || '').trim(),
-          officeStatus: document.getElementById('officeStatus')?.value || 'Pending',
-          source: 'Local'
+          officeStatus: document.getElementById('officeStatus')?.value || 'Pending'
         };
 
-        const mergedResult = mergeDuplicateRecordsList([record, ...records]);
-        records = mergedResult.uniqueRecords;
-        saveRecords();
-
-        const webhookUrl = getActiveWebhookUrl();
-        if (webhookUrl) {
-          try {
-            await fetch(webhookUrl, {
-              method: 'POST',
-              mode: 'no-cors',
-              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify(record)
-            });
-            showToast(
-              mergedResult.duplicatesRemoved > 0
-                ? 'Existing member record updated & synced to Google Sheet (duplicate avoided)!'
-                : 'Application submitted & synced to Google Sheet!'
-            );
-          } catch (err) {
-            console.warn('Cloud sync warning:', err);
-            showToast('Saved locally. Cloud sync will retry when online.', 'info');
-          }
-        } else {
-          showToast('Application saved to local registry!');
-        }
-
-        resetApplicationForm();
-      } finally {
-        isSubmittingForm = false;
-        if (submitBtn) submitBtn.disabled = false;
-        if (submitLabel) submitLabel.textContent = 'Submit & Save to Registry';
-      }
-    }
-
-    async function updateRecordOfficeField(index, field, value) {
-      const rec = records[index];
-      if (!rec) return;
-      rec[field] = value;
-
-      const syncKey = `${String(rec.depositorName || '').trim().toLowerCase()}|${String(rec.mobile || '').replace(/\D/g, '').slice(-10)}`;
-      pendingOfficeSyncs[syncKey] = {
-        officeReceiptNo: rec.officeReceiptNo || '',
-        officeAmount: rec.officeAmount || '',
-        officeMembershipNo: rec.officeMembershipNo || '',
-        officeStatus: rec.officeStatus || 'Pending',
-        updatedAt: Date.now()
-      };
-
-      saveRecords();
-      renderRecordsTable();
-
-            return {
-              ...fixed,
-              id: `SHEET-${fixed.sheetRow || (i + 2)}`,
-              source: 'Google Sheet'
-            };
-          });
-          const mergedSheet = mergeDuplicateRecordsList(sheetRecords);
-          records = mergedSheet.uniqueRecords;
-          saveRecords();
-          renderRecordsTable();
-
-          const nowStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
-          if (statusEl) {
-            const dupNote = mergedSheet.duplicatesRemoved > 0
-              ? ` (${mergedSheet.duplicatesRemoved} duplicate row${mergedSheet.duplicatesRemoved > 1 ? 's' : ''} consolidated)`
-              : '';
-            statusEl.innerHTML = `<span class="text-emerald-700 font-bold">Synced with Google Sheet (${records.length} unique members at ${nowStr})${dupNote}.</span>`;
-          }
-          if (showFeedback) {
-            showToast(`Loaded ${records.length} unique member records from Google Sheet.`);
-          }
-        }
-      } catch (err) {
-          console.warn('Office update sync error:', err);
-          showToast('Saved locally; could not reach Google Sheet right now.', 'error');
-        }
-      }
-    }
-
-    function clearSampleRecords() {
-      records = records.filter(r => !String(r.id || '').startsWith('SAMPLE-'));
-      saveRecords();
-      renderRecordsTable();
-      showToast('Sample records cleared.', 'info');
-    }
-
-    function deduplicateRecords() {
-      const merged = mergeDuplicateRecordsList(records);
-      records = merged.uniqueRecords;
-      saveRecords();
-      renderRecordsTable();
-      if (merged.duplicatesRemoved > 0) {
-        showToast(`Consolidated ${merged.duplicatesRemoved} duplicate member entr${merged.duplicatesRemoved > 1 ? 'ies' : 'y'}.`);
-      } else {
-        showToast('No duplicate member records found.', 'info');
-      }
-    }
-
-    async function cleanupDuplicatesInGoogleSheet() {
-      const webhookUrl = getActiveWebhookUrl();
-      if (!webhookUrl) {
-        showToast('Google Sheet Webhook URL is not configured.', 'error');
-        return;
-      }
-      showToast('Scanning and merging duplicate rows directly inside Google Sheet...', 'info');
-      try {
+        const webhookUrl = getWebhookUrl();
         await fetch(webhookUrl, {
           method: 'POST',
           mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'cleanupDuplicates' })
+          body: JSON.stringify(record)
         });
-        setTimeout(() => {
-          fetchRecordsFromGoogleSheet(true);
-        }, 1200);
+
+        const existingList = getLocalRecords();
+        existingList.unshift(record);
+        saveLocalRecords(existingList);
+
+        showToast('Application submitted & synced to Google Sheet successfully!', 'success');
+        resetApplicationForm();
       } catch (err) {
-        console.error('Sheet deduplication error:', err);
-        showToast('Could not reach Google Sheet to clean duplicates.', 'error');
+        console.error('Submission error:', err);
+        showToast('Saved locally; check internet connection for Google Sheet sync.', 'warning');
+      } finally {
+        isSubmittingForm = false;
+        if (btn) btn.disabled = false;
+        if (label) label.textContent = 'Submit & Save to Registry';
       }
     }
 
-    function updateBadgeAndStats() {
-      const badge = document.getElementById('member-count-badge');
-      const totalEl = document.getElementById('stat-total');
-      const seniorsEl = document.getElementById('stat-seniors');
-      const profsEl = document.getElementById('stat-profs');
-      const activeEl = document.getElementById('stat-active');
-      const dupLabel = document.getElementById('duplicate-count-label');
-
-      if (dupLabel) {
-        const extraCopies = records.reduce((sum, r) => sum + Math.max(0, (r.duplicateCount || 1) - 1), 0);
-        dupLabel.textContent = extraCopies;
-      }
-
-      if (badge) {
-        badge.textContent = records.length;
-        badge.classList.toggle('hidden', records.length === 0);
-      }
-      if (totalEl) totalEl.textContent = records.length;
-      if (seniorsEl) {
-        seniorsEl.textContent = records.filter(r =>
-          String(r.statusCategory || '').includes('Senior') || Number(r.age) > 65
-        ).length;
-      }
-      if (profsEl) {
-        profsEl.textContent = records.filter(r =>
-          String(r.occupationType || '').includes('Profession') || Boolean(r.professionSpec)
-        ).length;
-      }
-      if (activeEl) {
-        activeEl.textContent = records.filter(r =>
-          ['Approved', 'Active'].includes(String(r.officeStatus || ''))
-        ).length;
-      }
+    function resetApplicationForm() {
+      document.getElementById('depositor-form')?.reset();
+      clearPendingDocuments();
+      clearSignatureCanvas();
+      clearScannedSignature();
+      duplicateOverrideAllowed = false;
+      document.getElementById('duplicate-member-banner')?.classList.add('hidden');
+      document.getElementById('age-indicator')?.classList.add('hidden');
+      const dateInput = document.getElementById('declDate');
+      if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
     }
 
-    function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+    // Admin Registry & Two-Way Google Sheet Sync
+    async function fetchRecordsFromGoogleSheet(showNotification = true) {
+      const icon = document.getElementById('sync-sheet-icon');
+      const label = document.getElementById('sync-sheet-label');
+      if (icon) icon.classList.add('animate-spin');
+      if (label) label.textContent = 'Syncing...';
+
+      try {
+        const webhookUrl = getWebhookUrl();
+        const res = await fetch(`${webhookUrl}?action=getRecords&t=${Date.now()}`);
+        const json = await res.json();
+        if (json && json.status === 'success' && Array.isArray(json.records)) {
+          const merged = saveLocalRecords(json.records);
+          renderRecordsTable();
+          if (showNotification) {
+            showToast(`Synced ${merged.length} unique member record(s) from Google Sheet.`, 'success');
+          }
+        }
+      } catch (err) {
+        console.error('Fetch records failed:', err);
+        if (showNotification) {
+          showToast('Could not fetch from Google Sheet. Check Apps Script deployment permissions.', 'error');
+        }
+      } finally {
+        if (icon) icon.classList.remove('animate-spin');
+        if (label) label.textContent = 'Refresh from Google Sheet';
+      }
     }
 
     function renderRecordsTable() {
@@ -2272,149 +2129,234 @@ function doPost(e) {
       const emptyState = document.getElementById('empty-state');
       if (!tbody) return;
 
-      const searchQ = (document.getElementById('filterSearch')?.value || '').toLowerCase().trim();
-      const accQ = document.getElementById('filterAccount')?.value || '';
-      const profQ = document.getElementById('filterProfession')?.value || '';
-      const statusQ = document.getElementById('filterStatus')?.value || '';
+      const allRecords = getLocalRecords();
+      const searchQ = (document.getElementById('filterSearch')?.value || '').trim().toLowerCase();
+      const accountF = document.getElementById('filterAccount')?.value || '';
+      const profF = document.getElementById('filterProfession')?.value || '';
+      const statusF = document.getElementById('filterStatus')?.value || '';
 
-      const filtered = records.map((rec, idx) => ({ rec, idx })).filter(({ rec }) => {
-        const hay = `${rec.depositorName} ${rec.fatherName} ${rec.mobile} ${rec.officeReceiptNo} ${rec.officeMembershipNo}`.toLowerCase();
-        if (searchQ && !hay.includes(searchQ)) return false;
-        if (accQ && !String(rec.accountTypes || '').includes(accQ)) return false;
-        if (profQ && !`${rec.occupationType} ${rec.professionSpec}`.includes(profQ)) return false;
-        if (statusQ && (rec.officeStatus || 'Pending') !== statusQ) return false;
+      // Update Quick Stats
+      const statTotal = document.getElementById('stat-total');
+      const statSeniors = document.getElementById('stat-seniors');
+      const statProfs = document.getElementById('stat-profs');
+      const statActive = document.getElementById('stat-active');
+      const dupLabel = document.getElementById('duplicate-count-label');
+
+      if (statTotal) statTotal.textContent = allRecords.length;
+      if (statSeniors) statSeniors.textContent = allRecords.filter(r => String(r.statusCategory || '').includes('Senior') || Number(r.age) >= 65).length;
+      if (statProfs) statProfs.textContent = allRecords.filter(r => r.occupationType === 'Profession' || r.professionSpec).length;
+      if (statActive) statActive.textContent = allRecords.filter(r => r.officeStatus === 'Approved' || r.officeStatus === 'Active').length;
+      if (dupLabel) dupLabel.textContent = allRecords.filter(r => (r._duplicateCount || 1) > 1).length;
+
+      const filtered = allRecords.filter(r => {
+        if (searchQ) {
+          const hay = `${r.depositorName} ${r.fatherName} ${r.mobile} ${r.officeReceiptNo} ${r.officeMembershipNo}`.toLowerCase();
+          if (!hay.includes(searchQ)) return false;
+        }
+        if (accountF && !String(r.accountTypes || '').includes(accountF)) return false;
+        if (profF && !`${r.occupationType} ${r.professionSpec}`.includes(profF)) return false;
+        if (statusF && (r.officeStatus || 'Pending') !== statusF) return false;
         return true;
       });
 
-      if (filtered.length === 0) {
-        tbody.innerHTML = '';
-        if (emptyState) emptyState.classList.remove('hidden');
-        return;
-      }
+      if (emptyState) emptyState.classList.toggle('hidden', filtered.length > 0);
 
-      if (emptyState) emptyState.classList.add('hidden');
-      tbody.innerHTML = filtered.map(({ rec, idx }) => `
-        <tr class="hover:bg-slate-50/90 transition align-top">
-          <td class="py-3.5 px-4">
-            <div class="font-bold text-navy-900 leading-snug">${escapeHtml(rec.depositorName || '—')}</div>
-            <div class="text-xs text-slate-500 mt-0.5">S/o, W/o: ${escapeHtml(rec.fatherName || '—')}</div>
-            <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                ${escapeHtml(rec.source || 'Registry')}
-              </span>
-              ${(rec.duplicateCount || 1) > 1 ? `<span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">Merged (${rec.duplicateCount} entries)</span>` : ''}
-              ${rec.submittedAt ? `<span class="text-[10px] text-slate-400">${escapeHtml(rec.submittedAt)}</span>` : ''}
-            </div>
-          </td>
-          <td class="py-3.5 px-4 text-xs">
-            <div class="font-semibold text-slate-800">${escapeHtml(rec.mobile || '—')}</div>
-            <div class="text-slate-500 truncate max-w-[170px]" title="${escapeHtml(rec.email || '')}">${escapeHtml(rec.email || '—')}</div>
-            <div class="text-slate-500 mt-0.5">Age: ${escapeHtml(rec.age || '—')} • ${escapeHtml(rec.statusCategory || 'Standard')}</div>
-          </td>
-          <td class="py-3.5 px-4 text-xs">
-            <div class="font-semibold text-navy-800">${escapeHtml(rec.accountTypes || 'None specified')}</div>
-            <div class="text-slate-500 mt-0.5">${escapeHtml(rec.uploadedDocTypes || 'No files attached')}</div>
-          </td>
-          <td class="py-3.5 px-4 text-xs">
-            <div class="font-semibold text-slate-800">${escapeHtml(rec.occupationType || '—')}</div>
-            <div class="text-slate-500 line-clamp-2">${escapeHtml(rec.professionSpec || rec.occupationDetails || '—')}</div>
-          </td>
-          <td class="py-3.5 px-3">
-            <input type="text" value="${escapeHtml(rec.officeReceiptNo || '')}" placeholder="Receipt No."
-              onchange="updateRecordOfficeField(${idx}, 'officeReceiptNo', this.value)"
-              class="w-full min-w-[96px] rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-navy-700 outline-none bg-white">
-          </td>
-          <td class="py-3.5 px-3">
-            <input type="number" value="${escapeHtml(rec.officeAmount || '')}" placeholder="Amount"
-              onchange="updateRecordOfficeField(${idx}, 'officeAmount', this.value)"
-              class="w-full min-w-[80px] rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-navy-700 outline-none bg-white">
-          </td>
-          <td class="py-3.5 px-3">
-            <input type="text" value="${escapeHtml(rec.officeMembershipNo || '')}" placeholder="Mem. No."
-              onchange="updateRecordOfficeField(${idx}, 'officeMembershipNo', this.value)"
-              class="w-full min-w-[96px] rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-navy-700 outline-none bg-white">
-          </td>
-          <td class="py-3.5 px-3">
-            <select onchange="updateRecordOfficeField(${idx}, 'officeStatus', this.value)"
-              class="w-full min-w-[92px] rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-semibold bg-white focus:border-navy-700 outline-none">
-              <option value="Pending" ${(rec.officeStatus || 'Pending') === 'Pending' ? 'selected' : ''}>Pending</option>
-              <option value="Approved" ${rec.officeStatus === 'Approved' ? 'selected' : ''}>Approved</option>
-              <option value="Active" ${rec.officeStatus === 'Active' ? 'selected' : ''}>Active</option>
-            </select>
-          </td>
-          <td class="py-3.5 px-3 text-center">
-            <button type="button" onclick="viewRecordDetails(${idx})" class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-navy-50 hover:bg-navy-100 text-xs font-bold text-navy-800 transition">
-              View
-            </button>
-          </td>
-        </tr>
-      `).join('');
+      tbody.innerHTML = filtered.map((r, idx) => {
+        const statusVal = r.officeStatus || 'Pending';
+        const statusClass = statusVal === 'Active'
+          ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+          : (statusVal === 'Approved' ? 'bg-blue-100 text-blue-900 border-blue-300' : 'bg-amber-100 text-amber-900 border-amber-300');
+
+        return `
+          <tr class="hover:bg-slate-50 transition align-top">
+            <td class="py-3 px-4">
+              <div class="font-bold text-navy-900">${escapeHtml(r.depositorName)}</div>
+              <div class="text-xs text-slate-500">S/o, W/o: ${escapeHtml(r.fatherName || '-')}</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(r.membershipType || '')}</div>
+            </td>
+            <td class="py-3 px-4">
+              <div class="font-semibold text-slate-800">${escapeHtml(r.mobile || '-')}</div>
+              <div class="text-xs text-slate-500">${escapeHtml(r.email || '')}</div>
+              <div class="text-[11px] text-amber-800 font-medium mt-0.5">${r.age ? `Age: ${escapeHtml(r.age)}` : ''} ${escapeHtml(r.statusCategory || '')}</div>
+            </td>
+            <td class="py-3 px-4">
+              <div class="font-semibold text-navy-800 text-xs">${escapeHtml(r.accountTypes || 'Not specified')}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(r.uploadedDocTypes || 'No docs listed')}</div>
+            </td>
+            <td class="py-3 px-4">
+              <div class="font-semibold text-slate-800 text-xs">${escapeHtml(r.occupationType || '-')}</div>
+              <div class="text-[11px] text-slate-500 line-clamp-2">${escapeHtml(r.occupationDetails || r.professionSpec || '')}</div>
+            </td>
+            <td class="py-3 px-3 bg-slate-50/60">
+              <input type="text" value="${escapeHtml(r.officeReceiptNo || '')}" placeholder="Receipt #"
+                onchange="updateRecordOfficeField(${idx}, 'officeReceiptNo', this.value)"
+                class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs focus:border-navy-700 outline-none">
+            </td>
+            <td class="py-3 px-3 bg-slate-50/60">
+              <input type="text" value="${escapeHtml(r.officeAmount || '')}" placeholder="Amount"
+                onchange="updateRecordOfficeField(${idx}, 'officeAmount', this.value)"
+                class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs focus:border-navy-700 outline-none">
+            </td>
+            <td class="py-3 px-3 bg-slate-50/60">
+              <input type="text" value="${escapeHtml(r.officeMembershipNo || '')}" placeholder="Member #"
+                onchange="updateRecordOfficeField(${idx}, 'officeMembershipNo', this.value)"
+                class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs focus:border-navy-700 outline-none">
+            </td>
+            <td class="py-3 px-3 bg-slate-50/60">
+              <select onchange="updateRecordOfficeField(${idx}, 'officeStatus', this.value)"
+                class="rounded-lg border px-2 py-1 text-xs font-bold outline-none ${statusClass}">
+                <option value="Pending" ${statusVal === 'Pending' ? 'selected' : ''}>Pending</option>
+                <option value="Approved" ${statusVal === 'Approved' ? 'selected' : ''}>Approved</option>
+                <option value="Active" ${statusVal === 'Active' ? 'selected' : ''}>Active</option>
+              </select>
+            </td>
+            <td class="py-3 px-3 text-center">
+              <button type="button" onclick="openDetailModal(${idx})" class="text-xs font-bold text-navy-700 hover:text-navy-900 underline">View</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
     }
 
-    function viewRecordDetails(index) {
-      const rec = records[index];
+    async function updateRecordOfficeField(filteredIndex, field, value) {
+      const allRecords = getLocalRecords();
+      const target = allRecords[filteredIndex];
+      if (!target) return;
+
+      target[field] = String(value || '').trim();
+      saveLocalRecords(allRecords);
+      renderRecordsTable();
+
+      try {
+        const webhookUrl = getWebhookUrl();
+        await fetch(webhookUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'updateOffice',
+            sheetRow: target.sheetRow || '',
+            submittedAt: target.submittedAt || '',
+            depositorName: target.depositorName || '',
+            mobile: target.mobile || '',
+            officeReceiptNo: target.officeReceiptNo || '',
+            officeAmount: target.officeAmount || '',
+            officeMembershipNo: target.officeMembershipNo || '',
+            officeStatus: target.officeStatus || 'Pending'
+          })
+        });
+        showToast(`Updated ${target.depositorName} in Google Sheet.`, 'success');
+      } catch (err) {
+        showToast('Saved locally; Google Sheet sync will retry on refresh.', 'warning');
+      }
+    }
+
+    function deduplicateRecords() {
+      const cleaned = saveLocalRecords(getLocalRecords());
+      renderRecordsTable();
+      showToast(`Registry consolidated to ${cleaned.length} unique member(s).`, 'success');
+    }
+
+    async function cleanupDuplicatesInGoogleSheet() {
+      showToast('Cleaning duplicates & Receipt No. entries in Google Sheet...', 'info');
+      try {
+        const webhookUrl = getWebhookUrl();
+        await fetch(webhookUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'cleanupDuplicates' })
+        });
+        setTimeout(() => fetchRecordsFromGoogleSheet(true), 1200);
+      } catch (err) {
+        showToast('Failed to trigger Google Sheet cleanup.', 'error');
+      }
+    }
+
+    function clearSampleRecords() {
+      const filtered = getLocalRecords().filter(r => !String(r.depositorName || '').toLowerCase().includes('sample'));
+      saveLocalRecords(filtered);
+      renderRecordsTable();
+      showToast('Sample records cleared.', 'info');
+    }
+
+    function openDetailModal(idx) {
+      const rec = getLocalRecords()[idx];
       const modal = document.getElementById('detail-modal');
       const content = document.getElementById('detail-modal-content');
       if (!rec || !modal || !content) return;
 
-      content.innerHTML = `
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div><span class="font-bold text-slate-500">Submitted At:</span> ${escapeHtml(rec.submittedAt)}</div>
-          <div><span class="font-bold text-slate-500">Membership Type:</span> ${escapeHtml(rec.membershipType)}</div>
-          <div><span class="font-bold text-slate-500">Depositor Name:</span> ${escapeHtml(rec.depositorName)}</div>
-          <div><span class="font-bold text-slate-500">Father's / Husband's Name:</span> ${escapeHtml(rec.fatherName)}</div>
-          <div><span class="font-bold text-slate-500">DOB / Age:</span> ${escapeHtml(rec.dob)} (${escapeHtml(rec.age || '—')} yrs)</div>
-          <div><span class="font-bold text-slate-500">Status Category:</span> ${escapeHtml(rec.statusCategory || '—')}</div>
-          <div class="sm:col-span-2"><span class="font-bold text-slate-500">Postal Address:</span> ${escapeHtml(rec.postalAddress)}</div>
-          <div><span class="font-bold text-slate-500">Mobile / Landline:</span> ${escapeHtml(rec.mobile)} / ${escapeHtml(rec.landline || '—')}</div>
-          <div><span class="font-bold text-slate-500">Email:</span> ${escapeHtml(rec.email || '—')}</div>
-          <div><span class="font-bold text-slate-500">Occupation:</span> ${escapeHtml(rec.occupationType || '—')} (${escapeHtml(rec.occupationDetails || '—')})</div>
-          <div><span class="font-bold text-slate-500">SGRB Accounts:</span> ${escapeHtml(rec.accountTypes || '—')}</div>
-          <div class="sm:col-span-2"><span class="font-bold text-slate-500">Uploaded Docs:</span> ${escapeHtml(rec.uploadedDocTypes || 'None')} (${escapeHtml(rec.uploadedDocNames || '—')})</div>
-          <div class="sm:col-span-2"><span class="font-bold text-slate-500">Assistance Offered:</span> ${escapeHtml(rec.partAAssistance || rec.professionExperienceAssist || '—')}</div>
-          <div><span class="font-bold text-slate-500">Applicant Signature Name:</span> ${escapeHtml(rec.signatureName)}</div>
-          <div><span class="font-bold text-slate-500">Place &amp; Date:</span> ${escapeHtml(rec.declPlace)} (${escapeHtml(rec.declDate)})</div>
-        </div>
-      `;
+      content.innerHTML = Object.entries(rec)
+        .filter(([k]) => !k.startsWith('_'))
+        .map(([k, v]) => `
+          <div class="grid grid-cols-3 gap-2 border-b border-slate-100 py-1.5">
+            <span class="font-bold text-slate-600 text-xs uppercase">${escapeHtml(k)}</span>
+            <span class="col-span-2 text-slate-900 text-xs break-words">${escapeHtml(String(v || '-'))}</span>
+          </div>
+        `).join('');
       modal.classList.remove('hidden');
     }
 
+    function closeDetailModal() {
+      document.getElementById('detail-modal')?.classList.add('hidden');
+    }
+
     function exportToExcel() {
-      if (!records.length) {
-        showToast('No records available to export.', 'info');
+      const records = getLocalRecords();
+      if (!records.length || typeof XLSX === 'undefined') {
+        showToast('No records available to export.', 'warning');
         return;
       }
-      if (typeof XLSX === 'undefined') {
-        showToast('Excel library still loading—downloading CSV instead.', 'info');
-        exportToCSV();
-        return;
-      }
-      const ws = XLSX.utils.json_to_sheet(records);
+      const cleanRows = records.map(({ _duplicateCount, sheetRow, ...rest }) => rest);
+      const ws = XLSX.utils.json_to_sheet(cleanRows);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Depositors');
-      XLSX.writeFile(wb, `SGRB_Vedike_Depositors_${new Date().toISOString().slice(0, 10)}.xlsx`);
-      showToast('Excel (.xlsx) file downloaded!');
+      XLSX.writeFile(wb, `SGRB_Vedike_Member_Registry_${new Date().toISOString().slice(0, 10)}.xlsx`);
     }
 
     function exportToCSV() {
+      const records = getLocalRecords();
       if (!records.length) {
-        showToast('No records available to export.', 'info');
+        showToast('No records available to export.', 'warning');
         return;
       }
-      const keys = Object.keys(records[0]);
-      const csvRows = [
-        keys.join(','),
-        ...records.map(r => keys.map(k => `"${String(r[k] ?? '').replace(/"/g, '""')}"`).join(','))
-      ];
-      const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const cleanRows = records.map(({ _duplicateCount, sheetRow, ...rest }) => rest);
+      const headers = Object.keys(cleanRows[0]);
+      const csv = [
+        headers.join(','),
+        ...cleanRows.map(row => headers.map(h => `"${String(row[h] || '').replace(/"/g, '""')}"`).join(','))
+      ].join('\n');
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `SGRB_Vedike_Depositors_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `SGRB_Vedike_Member_Registry_${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('CSV file downloaded!');
     }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', () => {
+      const dateInput = document.getElementById('declDate');
+      if (dateInput && !dateInput.value) {
+        dateInput.value = new Date().toISOString().split('T')[0];
+      }
+      initSignaturePad();
+      updateCountBadge(getLocalRecords().length);
+      if (typeof lucide !== 'undefined') {
+        lucide.createIcons();
+      }
+    });
   </script>
 </body>
 </html>
