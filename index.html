@@ -1094,6 +1094,23 @@ function doGet(e) {
         var cIdx = colMap[key] !== -1 ? colMap[key] : fallbackIdx;
         return (cIdx >= 0 && cIdx < row.length) ? row[cIdx] : "";
       }
+      var rawSubmittedAt = String(val("submittedAt", 0) || "").trim();
+      var rawDepositorName = String(val("depositorName", 1) || "").trim();
+      // Guard against shifted columns where applicant name landed in Submitted At (including from middle of sheet onwards)
+      var looksLikeDateTime = function(s) {
+        return /\d{4}[-\/]\d{1,2}[-\/]\d{1,2}|\d{1,2}[-\/]\d{1,2}[-\/]\d{2,4}|\d{1,2}:\d{2}/.test(s);
+      };
+      if (rawSubmittedAt && !looksLikeDateTime(rawSubmittedAt)) {
+        if (looksLikeDateTime(rawDepositorName)) {
+          var tmpSub = rawSubmittedAt;
+          rawSubmittedAt = rawDepositorName;
+          rawDepositorName = tmpSub;
+        } else {
+          // Applicant name is in Submitted At without a real timestamp in Depositor Name
+          rawDepositorName = rawSubmittedAt;
+          rawSubmittedAt = String(val("declDate", 25) || "").trim();
+        }
+      }
       var rawReceipt = String(val("officeReceiptNo", 27) || "").trim();
       var rawStatus = String(val("officeStatus", 30) || "").trim();
       if (["Approved", "Active", "Pending"].indexOf(rawReceipt) !== -1) {
@@ -1102,8 +1119,8 @@ function doGet(e) {
       }
       return {
         sheetRow: idx + 2,
-        submittedAt: val("submittedAt", 0),
-        depositorName: val("depositorName", 1),
+        submittedAt: rawSubmittedAt,
+        depositorName: rawDepositorName,
         fatherName: val("fatherName", 2),
         dob: val("dob", 3),
         age: val("age", 4),
@@ -1244,6 +1261,8 @@ function doPost(e) {
     }
 
     var nColC = findColIndex(["depositor name", "name of depositor"], 2) - 1;
+    var subColC = findColIndex(["submitted at", "timestamp", "entry date"], 1) - 1;
+    var ddColC = findColIndex(["declaration - date"], 26) - 1;
     var mColC = findColIndex(["mobile"], 9) - 1;
     var rcColC = findColIndex(["office use - fee paid receipt", "receipt no"], 28) - 1;
     var amColC = findColIndex(["office use - amount", "amount (inr)", "amount"], 29) - 1;
@@ -1253,8 +1272,27 @@ function doPost(e) {
     var grid = sheet.getRange(2, 1, lastRowClean - 1, lastCol).getDisplayValues();
     var fixedReceipts = 0;
 
-    // Sanitize Receipt No. column on every existing row before deduplicating
+    // Sanitize Submitted At / Depositor Name and Receipt No. column on every existing row before deduplicating
+    var looksLikeDateTimeRow = function(s) {
+      return /\d{4}[-\/]\d{1,2}[-\/]\d{1,2}|\d{1,2}[-\/]\d{1,2}[-\/]\d{2,4}|\d{1,2}:\d{2}/.test(s);
+    };
     for (var sIdx = 0; sIdx < grid.length; sIdx++) {
+      var sCell = String(grid[sIdx][subColC] || "").trim();
+      var nCell = String(grid[sIdx][nColC] || "").trim();
+      var rowChanged = false;
+      if (sCell && !looksLikeDateTimeRow(sCell)) {
+        if (looksLikeDateTimeRow(nCell)) {
+          grid[sIdx][subColC] = nCell;
+          grid[sIdx][nColC] = sCell;
+        } else {
+          grid[sIdx][nColC] = sCell;
+          grid[sIdx][subColC] = String(grid[sIdx][ddColC] || "").trim();
+        }
+        sheet.getRange(sIdx + 2, subColC + 1).setValue(grid[sIdx][subColC]);
+        sheet.getRange(sIdx + 2, nColC + 1).setValue(grid[sIdx][nColC]);
+        rowChanged = true;
+      }
+
       var rCell = String(grid[sIdx][rcColC] || "").trim();
       if (/^(approved|spproved|active|pending)$/i.test(rCell)) {
         var mappedStatus = /active/i.test(rCell) ? "Active" : (/pend/i.test(rCell) ? "Pending" : "Approved");
@@ -1265,6 +1303,10 @@ function doPost(e) {
         sheet.getRange(sIdx + 2, rcColC + 1).setValue("");
         sheet.getRange(sIdx + 2, stColC + 1).setValue(grid[sIdx][stColC]);
         fixedReceipts++;
+        rowChanged = true;
+      }
+      if (rowChanged) {
+        SpreadsheetApp.flush();
       }
     }
 
@@ -1312,68 +1354,6 @@ function doPost(e) {
     SpreadsheetApp.flush();
 
     return ContentService.createTextOutput(JSON.stringify({ status: "success", removed: rowsToDelete.length, fixedReceipts: fixedReceipts }))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-
-  if (data.action === "cleanupDuplicates") {
-    var lastRowClean = sheet.getLastRow();
-    if (lastRowClean <= 2) {
-      return ContentService.createTextOutput(JSON.stringify({ status: "success", removed: 0 }))
-        .setMimeType(ContentService.MimeType.JSON);
-    }
-
-    var nColC = findColIndex(["depositor name", "name of depositor"], 2) - 1;
-    var mColC = findColIndex(["mobile"], 9) - 1;
-    var rcColC = findColIndex(["office use - fee paid receipt", "receipt no"], 28) - 1;
-    var amColC = findColIndex(["office use - amount", "amount (inr)", "amount"], 29) - 1;
-    var mnColC = findColIndex(["office use - membership no", "membership no"], 30) - 1;
-    var stColC = findColIndex(["office use - status"], 31) - 1;
-
-    var grid = sheet.getRange(2, 1, lastRowClean - 1, lastCol).getDisplayValues();
-    var seen = {};
-    var rowsToDelete = [];
-    var rank = { "Active": 3, "Approved": 2, "Pending": 1 };
-
-    for (var rIdxC = 0; rIdxC < grid.length; rIdxC++) {
-      var dName = String(grid[rIdxC][nColC] || "").trim().toLowerCase().replace(/\s+/g, " ");
-      var dMob = String(grid[rIdxC][mColC] || "").replace(/\D/g, "").slice(-10);
-      if (!dName && !dMob) continue;
-      var dKey = dName + "|" + dMob;
-
-      if (seen[dKey] === undefined) {
-        seen[dKey] = rIdxC;
-      } else {
-        var keepIdx = seen[dKey];
-        var keepRank = rank[grid[keepIdx][stColC]] || 0;
-        var currRank = rank[grid[rIdxC][stColC]] || 0;
-
-        if (currRank > keepRank) {
-          // Current duplicate row has higher approval status; copy missing fields from older row and delete older row
-          for (var c = 0; c < lastCol; c++) {
-            if (!grid[rIdxC][c] && grid[keepIdx][c]) grid[rIdxC][c] = grid[keepIdx][c];
-          }
-          sheet.getRange(rIdxC + 2, 1, 1, lastCol).setValues([grid[rIdxC]]);
-          rowsToDelete.push(keepIdx + 2);
-          seen[dKey] = rIdxC;
-        } else {
-          // Merge any missing office/form cells into kept row and delete duplicate row
-          for (var c2 = 0; c2 < lastCol; c2++) {
-            if (!grid[keepIdx][c2] && grid[rIdxC][c2]) grid[keepIdx][c2] = grid[rIdxC][c2];
-          }
-          sheet.getRange(keepIdx + 2, 1, 1, lastCol).setValues([grid[keepIdx]]);
-          rowsToDelete.push(rIdxC + 2);
-        }
-      }
-    }
-
-    // Delete duplicate rows bottom-to-top so row numbers do not shift
-    rowsToDelete.sort(function(a, b) { return b - a; });
-    for (var d = 0; d < rowsToDelete.length; d++) {
-      sheet.deleteRow(rowsToDelete[d]);
-    }
-    SpreadsheetApp.flush();
-
-    return ContentService.createTextOutput(JSON.stringify({ status: "success", removed: rowsToDelete.length }))
       .setMimeType(ContentService.MimeType.JSON);
   }
 
@@ -1702,6 +1682,20 @@ function doPost(e) {
 
       for (const item of records) {
         const rec = { ...item };
+        // Fix existing records where applicant name was recorded in submittedAt instead of depositorName
+        const rawSub = String(rec.submittedAt || '').trim();
+        const rawName = String(rec.depositorName || '').trim();
+        const isDateLike = (s) => /\d{4}[-\/]\d{1,2}[-\/]\d{1,2}|\d{1,2}[-\/]\d{1,2}[-\/]\d{2,4}|\d{1,2}:\d{2}/.test(s);
+        const subLooksLikeName = rawSub.length > 0 && !isDateLike(rawSub);
+        const nameLooksLikeDate = isDateLike(rawName);
+        if (subLooksLikeName && nameLooksLikeDate) {
+          rec.submittedAt = rawName;
+          rec.depositorName = rawSub;
+        } else if (subLooksLikeName) {
+          rec.depositorName = rawSub;
+          rec.submittedAt = String(rec.declDate || '').trim();
+        }
+
         const rawRec = String(rec.officeReceiptNo || '').trim();
         let rawStat = String(rec.officeStatus || 'Pending').trim();
 
