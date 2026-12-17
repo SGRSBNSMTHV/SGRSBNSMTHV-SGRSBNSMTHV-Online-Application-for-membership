@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SGRB Vedike - Upload Passbook & Signature</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            kannada: ['Noto Sans Kannada', 'sans-serif'],
+          },
+          colors: {
+            navy: { 900: '#0F2342', 800: '#16325C', 700: '#1E437A' },
+            saffron: { 500: '#F59E0B', 100: '#FEF3C7' }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-navy-900 text-white border-b-4 border-saffron-500 shadow-md px-4 py-5 text-center">
+    <span class="inline-block bg-navy-800 text-saffron-100 text-[11px] font-bold tracking-wider uppercase px-3 py-1 rounded-full mb-2">
+      Reg. No: DRB4/SOR/157/2021-22
+    </span>
+    <h2 class="font-kannada text-base sm:text-xl font-bold text-saffron-500">
+      ಶ್ರೀ ಗುರು ರಾಘವೇಂದ್ರ ಸಹಕಾರ ಬ್ಯಾಂಕ್ ಶೇರುದಾರರ ಮತ್ತು ಠೇವಣಿದಾರರ ಹಿತರಕ್ಷಣ ವೇದಿಕೆ
+    </h2>
+    <h1 class="text-sm sm:text-lg font-extrabold tracking-tight mt-1">
+      Existing Member Document &amp; Signature Update Portal
+    </h1>
+  </header>
+
+  <!-- Main Card -->
+  <main class="flex-1 max-w-xl w-full mx-auto px-4 py-6">
+    <div id="status-banner" class="hidden mb-4 rounded-xl px-4 py-3 text-sm font-semibold border"></div>
+
+    <form id="doc-update-form" onsubmit="handleUploadSubmit(event)" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="bg-navy-800 text-white px-5 py-3.5">
+        <h2 class="text-sm sm:text-base font-bold">Upload Passbook &amp; Signature (Existing Members)</h2>
+        <p class="text-xs text-slate-300 mt-0.5">Files are securely saved directly to the Vedike's Google Drive and linked to your existing record.</p>
+      </div>
+
+      <div class="p-5 space-y-5">
+        <!-- Member Identity -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="depositorName" class="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+              Depositor Full Name <span class="text-red-600">*</span>
+            </label>
+            <input type="text" id="depositorName" required placeholder="As submitted earlier"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-navy-700 outline-none">
+          </div>
+          <div>
+            <label for="mobile" class="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+              Registered 10-Digit Mobile <span class="text-red-600">*</span>
+            </label>
+            <input type="tel" id="mobile" required maxlength="10" pattern="[0-9]{10}" placeholder="10-digit mobile number"
+              oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-navy-700 outline-none">
+          </div>
+        </div>
+
+        <!-- Passbook / FDR Upload -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+          <h3 class="text-xs font-bold text-navy-900 uppercase tracking-wider">1. Passbook / FDR / Share Certificate</h3>
+          <select id="docCategory" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium outline-none">
+            <option value="Passbook Personal Info Sheet">Passbook Personal Info Sheet</option>
+            <option value="FDR (Fixed Deposit Receipt)">FDR (Fixed Deposit Receipt)</option>
+            <option value="RD Passbook">RD Passbook</option>
+            <option value="Share Certificate">Share Certificate</option>
+            <option value="Membership Card">Membership Card</option>
+          </select>
+
+          <label for="docFiles" class="flex items-center justify-center gap-2 w-full rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-semibold py-2.5 px-4 text-sm cursor-pointer transition">
+            <span>Choose Photo / PDF File(s)</span>
+            <input type="file" id="docFiles" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,image/*,application/pdf"
+              onchange="handleFilesSelected(event)" class="hidden">
+          </label>
+          <div id="selected-files-list" class="space-y-1.5 text-xs"></div>
+        </div>
+
+        <!-- Signature Upload / Draw -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-navy-900 uppercase tracking-wider">2. Applicant Signature</h3>
+            <div class="inline-flex rounded-lg bg-slate-200 p-0.5 text-[11px] font-bold">
+              <button type="button" id="btn-draw" onclick="setSigMode('draw')" class="px-2.5 py-1 rounded-md bg-navy-900 text-white">Draw</button>
+              <button type="button" id="btn-upload" onclick="setSigMode('upload')" class="px-2.5 py-1 rounded-md text-slate-700">Upload Photo</button>
+            </div>
+          </div>
+
+          <div id="draw-box" class="space-y-1.5">
+            <div class="bg-white border-2 border-dashed border-slate-300 rounded-xl overflow-hidden">
+              <canvas id="sigCanvas" class="w-full h-32 block touch-none cursor-crosshair"></canvas>
+            </div>
+            <div class="flex justify-end">
+              <button type="button" onclick="clearCanvas()" class="text-xs font-semibold text-red-600 hover:text-red-800">Clear Signature</button>
+            </div>
+          </div>
+
+          <div id="upload-box" class="hidden space-y-2">
+            <label for="sigFileInput" class="flex items-center justify-center w-full rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-navy-900 font-semibold py-2.5 px-4 text-xs cursor-pointer transition">
+              <span>Select Scanned Signature Image</span>
+              <input type="file" id="sigFileInput" accept="image/*" onchange="handleSigFile(event)" class="hidden">
+            </label>
+            <img id="sigPreview" src="" alt="Signature preview" class="hidden h-16 mx-auto object-contain border rounded-lg bg-white p-1">
+          </div>
+        </div>
+
+        <button type="submit" id="submit-btn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 rounded-xl shadow-md text-sm transition">
+          Upload &amp; Save to My Record
+        </button>
+      </div>
+    </form>
+  </main>
+
+  <script>
+    const WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbw4DfLJe3vQ7YAoVVi28MOQHHfqt0GkUooq5Tic-LrJdMOTEy2BNz_7hJL0GzzyhfD-kA/exec';
+    let attachedDocs = [];
+    let sigMode = 'draw';
+    let hasDrawn = false;
+    let uploadedSigDataUrl = '';
+
+    function showBanner(msg, ok = true) {
+      const el = document.getElementById('status-banner');
+      el.textContent = msg;
+      el.className = `mb-4 rounded-xl px-4 py-3 text-sm font-semibold border ${ok ? 'bg-emerald-50 text-emerald-900 border-emerald-300' : 'bg-red-50 text-red-900 border-red-300'}`;
+      el.classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function handleFilesSelected(e) {
+      const category = document.getElementById('docCategory').value;
+      Array.from(e.target.files || []).forEach(file => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          attachedDocs.push({ category, name: file.name, mimeType: file.type, dataUrl: reader.result });
+          renderFiles();
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderFiles() {
+      const list = document.getElementById('selected-files-list');
+      list.innerHTML = attachedDocs.map((d, i) => `
+        <div class="flex items-center justify-between bg-white border border-slate-200 rounded-lg px-3 py-1.5">
+          <span class="truncate pr-2"><strong>${d.category}:</strong> ${d.name}</span>
+          <button type="button" onclick="attachedDocs.splice(${i},1);renderFiles()" class="text-red-600 font-bold">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function setSigMode(mode) {
+      sigMode = mode;
+      document.getElementById('draw-box').classList.toggle('hidden', mode !== 'draw');
+      document.getElementById('upload-box').classList.toggle('hidden', mode !== 'upload');
+      document.getElementById('btn-draw').className = mode === 'draw' ? 'px-2.5 py-1 rounded-md bg-navy-900 text-white' : 'px-2.5 py-1 rounded-md text-slate-700';
+      document.getElementById('btn-upload').className = mode === 'upload' ? 'px-2.5 py-1 rounded-md bg-navy-900 text-white' : 'px-2.5 py-1 rounded-md text-slate-700';
+    }
+
+    function handleSigFile(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        uploadedSigDataUrl = reader.result;
+        const img = document.getElementById('sigPreview');
+        img.src = uploadedSigDataUrl;
+        img.classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    const canvas = document.getElementById('sigCanvas');
+    const ctx = canvas.getContext('2d');
+    let drawing = false;
+
+    function initCanvas() {
+      const r = canvas.getBoundingClientRect();
+      canvas.width = r.width;
+      canvas.height = r.height;
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#0F2342';
+    }
+    window.addEventListener('load', initCanvas);
+    window.addEventListener('resize', initCanvas);
+
+    function pos(e) {
+      const r = canvas.getBoundingClientRect();
+      const t = e.touches ? e.touches[0] : e;
+      return { x: t.clientX - r.left, y: t.clientY - r.top };
+    }
+    canvas.addEventListener('mousedown', e => { drawing = true; hasDrawn = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+    canvas.addEventListener('mousemove', e => { if (!drawing) return; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); });
+    window.addEventListener('mouseup', () => { drawing = false; });
+    canvas.addEventListener('touchstart', e => { e.preventDefault(); drawing = true; hasDrawn = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); }, { passive: false });
+    canvas.addEventListener('touchmove', e => { if (!drawing) return; e.preventDefault(); const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); }, { passive: false });
+    canvas.addEventListener('touchend', () => { drawing = false; });
+
+    function clearCanvas() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      hasDrawn = false;
+    }
+
+    async function handleUploadSubmit(e) {
+      e.preventDefault();
+      const sigData = sigMode === 'upload' ? uploadedSigDataUrl : (hasDrawn ? canvas.toDataURL('image/png') : '');
+      if (attachedDocs.length === 0 && !sigData) {
+        showBanner('Please attach at least one Passbook/FDR image or provide your signature.', false);
+        return;
+      }
+
+      const btn = document.getElementById('submit-btn');
+      btn.disabled = true;
+      btn.textContent = 'Uploading to Google Drive...';
+
+      try {
+        await fetch(WEBHOOK_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'uploadDocumentsOnly',
+            depositorName: document.getElementById('depositorName').value.trim(),
+            mobile: document.getElementById('mobile').value.trim(),
+            uploadedDocFiles: attachedDocs,
+            signatureDataUrl: sigData
+          })
+        });
+        showBanner('Thank you! Your Passbook and Signature have been uploaded to Google Drive and linked to your record.', true);
+        document.getElementById('doc-update-form').reset();
+        attachedDocs = [];
+        renderFiles();
+        clearCanvas();
+        uploadedSigDataUrl = '';
+        document.getElementById('sigPreview').classList.add('hidden');
+      } catch (err) {
+        showBanner('Upload failed. Please check your internet connection and try again.', false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Upload & Save to My Record';
+      }
+    }
+  </script>
+</body>
+</html>
