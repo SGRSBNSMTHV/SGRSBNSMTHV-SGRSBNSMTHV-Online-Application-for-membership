@@ -1482,18 +1482,11 @@ function doPost(e) {
     sheet.getRange(sheet.getLastRow(), subAtColIdx + 1).setValue(data.submittedAt || "");
   }
   SpreadsheetApp.flush();
-        return ContentService.createTextOutput(JSON.stringify({ status: "deduplicated_updated", sheetRow: matchedRow }))
-          .setMimeType(ContentService.MimeType.JSON);
-      }
-    }
-  }
 
-  sheet.appendRow(rowToWrite);
-  SpreadsheetApp.flush();
-
-  return ContentService.createTextOutput(JSON.stringify({ status: "success", sheetRow: sheet.getLastRow() }))
+  return ContentService.createTextOutput(JSON.stringify({ status: "success", sheetRow: sheet.getLastRow(), slNo: nextSlNo }))
     .setMimeType(ContentService.MimeType.JSON);
-}</pre>
+}
+</pre>
         </div>
 
         <div class="bg-blue-50 border border-blue-200 rounded-xl p-3.5 text-xs text-blue-900">
@@ -1845,9 +1838,19 @@ function doPost(e) {
       const files = Array.from(e.target.files || []);
       const category = document.getElementById('docCategorySelect')?.value || 'Document';
       files.forEach(file => {
-        pendingDocuments.push({ category, name: file.name, size: file.size });
+        const reader = new FileReader();
+        reader.onload = () => {
+          pendingDocuments.push({
+            category,
+            name: file.name,
+            size: file.size,
+            mimeType: file.type || 'application/octet-stream',
+            dataUrl: reader.result
+          });
+          renderPendingDocuments();
+        };
+        reader.readAsDataURL(file);
       });
-      renderPendingDocuments();
     }
 
     function renderPendingDocuments() {
@@ -2064,6 +2067,15 @@ function doPost(e) {
         const vehicleDet = (document.getElementById('vehicleDetails')?.value || '').trim();
         const ageText = (document.getElementById('age-indicator')?.textContent || '').replace('Calculated Age: ', '').replace(' years', '');
 
+        // Capture active signature image (drawn canvas OR uploaded scanned signature)
+        let signatureDataUrl = '';
+        if (signatureMode === 'upload' && scannedSignatureDataUrl) {
+          signatureDataUrl = scannedSignatureDataUrl;
+        } else if (hasDrawnSignature) {
+          const sigCanvas = document.getElementById('signatureCanvas');
+          if (sigCanvas) signatureDataUrl = sigCanvas.toDataURL('image/png');
+        }
+
         const record = {
           submittedAt: new Date().toLocaleString('en-IN'),
           depositorName: (document.getElementById('depositorName')?.value || '').trim(),
@@ -2081,6 +2093,12 @@ function doPost(e) {
           accountTypes: accountTypes,
           uploadedDocTypes: pendingDocuments.map(d => d.category).join(', '),
           uploadedDocNames: pendingDocuments.map(d => d.name).join(', '),
+          uploadedDocFiles: pendingDocuments.map(d => ({
+            category: d.category,
+            name: d.name,
+            mimeType: d.mimeType,
+            dataUrl: d.dataUrl
+          })),
           businessNature: (document.getElementById('businessNature')?.value || '').trim(),
           businessAssist: (document.getElementById('businessAssist')?.value || '').trim(),
           professionSpec: profSpecs.join(', '),
@@ -2092,6 +2110,7 @@ function doPost(e) {
           declPlace: (document.getElementById('declPlace')?.value || '').trim(),
           declDate: document.getElementById('declDate')?.value || '',
           signatureName: (document.getElementById('signatureName')?.value || '').trim(),
+          signatureDataUrl: signatureDataUrl,
           officeReceiptNo: (document.getElementById('officeReceiptNo')?.value || '').trim(),
           officeAmount: (document.getElementById('officeAmount')?.value || '').trim(),
           officeMembershipNo: (document.getElementById('officeMembershipNo')?.value || '').trim(),
@@ -2327,13 +2346,26 @@ function doPost(e) {
       if (!rec || !modal || !content) return;
 
       content.innerHTML = Object.entries(rec)
-        .filter(([k]) => !k.startsWith('_'))
-        .map(([k, v]) => `
+        .filter(([k]) => !k.startsWith('_') && k !== 'uploadedDocFiles' && k !== 'signatureDataUrl')
+        .map(([k, v]) => {
+          const valStr = String(v || '-');
+          const renderedVal = valStr.includes('https://drive.google.com')
+            ? valStr.split(',').map(part => {
+                const trimmed = part.trim();
+                const match = trimmed.match(/https:\/\/drive\.google\.com\S+/);
+                if (match) {
+                  return `<a href="${escapeHtml(match[0])}" target="_blank" rel="noopener noreferrer" class="text-navy-700 font-bold underline hover:text-navy-900 break-all">${escapeHtml(trimmed)}</a>`;
+                }
+                return escapeHtml(trimmed);
+              }).join('<br>')
+            : escapeHtml(valStr);
+          return `
           <div class="grid grid-cols-3 gap-2 border-b border-slate-100 py-1.5">
             <span class="font-bold text-slate-600 text-xs uppercase">${escapeHtml(k)}</span>
-            <span class="col-span-2 text-slate-900 text-xs break-words">${escapeHtml(String(v || '-'))}</span>
+            <span class="col-span-2 text-slate-900 text-xs break-words">${renderedVal}</span>
           </div>
-        `).join('');
+        `;
+        }).join('');
       modal.classList.remove('hidden');
     }
 
