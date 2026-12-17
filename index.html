@@ -715,7 +715,755 @@
           <p class="text-[11px] text-slate-600">
             In your Google Sheet, go to <strong>Extensions &rarr; Apps Script</strong>, replace the code in <code>Code.gs</code>, save (<strong>Ctrl+S</strong>), and click <strong>Deploy &rarr; Manage deployments &rarr; Edit &rarr; New version &rarr; Deploy</strong>.
           </p>
-          <pre id="apps-script-code" class="bg-slate-900 text-emerald-300 text-[10px] leading-relaxed p-3 rounded-lg overflow-x-auto max-h-48">// Paste the latest Code.gs script here from the Code.gs artifact to keep it handy inside the portal.</pre>
+          <pre id="apps-script-code" class="bg-slate-900 text-emerald-300 text-[10px] leading-relaxed p-3 rounded-lg overflow-x-auto max-h-48">const HEADERS = [
+  "Sl No", "Submitted At", "Depositor Name", "Father Name", "DOB", "Age",
+  "Status Category", "Postal Address", "Landline", "Mobile", "Email",
+  "Part A - 4. Occupation Category", "Part A - 4. Occupation / Dept & Post Details", "Part A - 5. Assistance / Service to Association",
+  "Part B - 1. SGRB Account Types", "Part B - 1(b) Uploaded Document Categories", "Part B - 1(b) Uploaded File Names",
+  "Part B - 2(a)(1) Nature of Business", "Part B - 2(a)(2) Business Assistance",
+  "Part B - 2(b) Professional Specialization", "Part B - 2(b) Professional Experience Assistance",
+  "Part B - 3(a)(i) Space for Running Office", "Part B - 3(a)(ii) Space for Conducting Meetings", "Part B - 3(b) Vehicle Support",
+  "Declaration - Membership Type", "Declaration - Place", "Declaration - Date", "Applicant Digital Signature",
+  "Office Use - Fee Paid Receipt No.", "Office Use - Amount (INR)", "Office Use - Membership No.", "Office Use - Status"
+];
+
+function doGet(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var action = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.action) ? e.parameter.action : "";
+
+  if (action === "checkDuplicate") {
+    var lastRowDup = sheet.getLastRow();
+    var lastColDup = sheet.getLastColumn();
+    if (lastRowDup &lt;= 1 || lastColDup === 0) {
+      return ContentService.createTextOutput(JSON.stringify({ status: "success", exists: false }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    var qName = String((e &amp;&amp; e.parameter &amp;&amp; e.parameter.name) || "").trim().toLowerCase().replace(/\s+/g, " ");
+    var qMobile = String((e &amp;&amp; e.parameter &amp;&amp; e.parameter.mobile) || "").replace(/\D/g, "").slice(-10);
+    var hdrs = sheet.getRange(1, 1, 1, lastColDup).getDisplayValues()[0].map(function(h) {
+      return String(h || "").trim().toLowerCase();
+    });
+
+    function colIdx(keys, fb) {
+      for (var k = 0; k &lt; keys.length; k++) {
+        for (var c = 0; c &lt; hdrs.length; c++) {
+          if (hdrs[c] === keys[k] || hdrs[c].indexOf(keys[k]) !== -1) return c;
+        }
+      }
+      return fb;
+    }
+
+    var cSub = colIdx(["submitted at", "timestamp"], 1);
+    var cName = colIdx(["depositor name", "name of depositor"], 2);
+    var cFather = colIdx(["father name", "father's"], 3);
+    var cMob = colIdx(["mobile"], 9);
+    var cMemType = colIdx(["membership type"], 24);
+    var cRec = colIdx(["office use - fee paid receipt", "receipt no"], 28);
+    var cMemNo = colIdx(["office use - membership no", "membership no"], 30);
+    var cStat = colIdx(["office use - status"], 31);
+
+    var allRows = sheet.getRange(2, 1, lastRowDup - 1, lastColDup).getDisplayValues();
+    var bestMatch = null;
+    var matchCount = 0;
+
+    for (var i = 0; i &lt; allRows.length; i++) {
+      var rName = String(allRows[i][cName] || "").trim().toLowerCase().replace(/\s+/g, " ");
+      var rMob = String(allRows[i][cMob] || "").replace(/\D/g, "").slice(-10);
+      var mobileMatches = qMobile &amp;&amp; qMobile.length === 10 &amp;&amp; rMob === qMobile;
+      var nameMatches = qName &amp;&amp; qName.length &gt;= 3 &amp;&amp; rName === qName;
+
+      if ((mobileMatches &amp;&amp; (!qName || nameMatches)) || (mobileMatches &amp;&amp; qName.length &lt; 3)) {
+        matchCount++;
+        var st = allRows[i][cStat] || "Pending";
+        if (!bestMatch || st === "Active" || st === "Approved") {
+          bestMatch = {
+            sheetRow: i + 2,
+            submittedAt: allRows[i][cSub] || "",
+            depositorName: allRows[i][cName] || "",
+            fatherName: allRows[i][cFather] || "",
+            mobile: allRows[i][cMob] || "",
+            membershipType: allRows[i][cMemType] || "",
+            officeReceiptNo: allRows[i][cRec] || "",
+            officeMembershipNo: allRows[i][cMemNo] || "",
+            officeStatus: st
+          };
+        }
+      }
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({
+      status: "success",
+      exists: Boolean(bestMatch),
+      matchCount: matchCount,
+      record: bestMatch
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (action === "getRecords") {
+    var lastRow = sheet.getLastRow();
+    var lastCol = sheet.getLastColumn();
+    if (lastRow &lt;= 1 || lastCol === 0) {
+      return ContentService.createTextOutput(JSON.stringify({ status: "success", records: [] }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    var sheetHeaders = sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0].map(function(h) {
+      return String(h || "").trim().toLowerCase();
+    });
+
+    function findCol(keywords) {
+      for (var k = 0; k &lt; keywords.length; k++) {
+        var kw = keywords[k].toLowerCase();
+        for (var c = 0; c &lt; sheetHeaders.length; c++) {
+          if (sheetHeaders[c] === kw || sheetHeaders[c].indexOf(kw) !== -1) {
+            return c;
+          }
+        }
+      }
+      return -1;
+    }
+
+    var colMap = {
+      slNo: findCol(["sl no", "sl. no", "serial", "s.no", "sr no"]),
+      submittedAt: findCol(["submitted at", "timestamp", "entry date"]),
+      depositorName: findCol(["depositor name", "name of depositor"]),
+      fatherName: findCol(["father name", "father's", "husband"]),
+      dob: findCol(["dob", "date of birth"]),
+      age: findCol(["age"]),
+      statusCategory: findCol(["status category"]),
+      postalAddress: findCol(["postal address", "address"]),
+      landline: findCol(["landline"]),
+      mobile: findCol(["mobile"]),
+      email: findCol(["email"]),
+      occupationType: findCol(["occupation category"]),
+      occupationDetails: findCol(["occupation / dept", "occupation details", "post details"]),
+      partAAssistance: findCol(["5. assistance", "service to association"]),
+      accountTypes: findCol(["sgrb account types", "account types"]),
+      uploadedDocTypes: findCol(["uploaded document categories"]),
+      uploadedDocNames: findCol(["uploaded file names"]),
+      businessNature: findCol(["nature of business"]),
+      businessAssist: findCol(["business assistance"]),
+      professionSpec: findCol(["professional specialization"]),
+      professionExperienceAssist: findCol(["professional experience assistance"]),
+      infraOffice: findCol(["space for running office"]),
+      infraMeeting: findCol(["space for conducting meetings"]),
+      infraVehicleFull: findCol(["vehicle support"]),
+      membershipType: findCol(["membership type"]),
+      declPlace: findCol(["declaration - place", "place"]),
+      declDate: findCol(["declaration - date"]),
+      signatureName: findCol(["digital signature", "signature"]),
+      officeReceiptNo: findCol(["office use - fee paid receipt", "fee paid receipt", "receipt no"]),
+      officeAmount: findCol(["office use - amount", "amount (inr)", "amount"]),
+      officeMembershipNo: findCol(["office use - membership no", "membership no"]),
+      officeStatus: findCol(["office use - status"])
+    };
+
+    var values = sheet.getRange(2, 1, lastRow - 1, lastCol).getDisplayValues();
+    var looksLikeDateTime = function(s) {
+      return /\d{4}[-\/]\d{1,2}[-\/]\d{1,2}|\d{1,2}[-\/]\d{1,2}[-\/]\d{2,4}|\d{1,2}:\d{2}/.test(s);
+    };
+
+    var records = values.map(function(row, idx) {
+      function val(key, fallbackIdx) {
+        var cIdx = colMap[key] !== -1 ? colMap[key] : fallbackIdx;
+        return (cIdx &gt;= 0 &amp;&amp; cIdx &lt; row.length) ? row[cIdx] : "";
+      }
+
+      var rawSubmittedAt = String(val("submittedAt", 1) || "").trim();
+      var rawDepositorName = String(val("depositorName", 2) || "").trim();
+      if (rawSubmittedAt &amp;&amp; !looksLikeDateTime(rawSubmittedAt)) {
+        if (looksLikeDateTime(rawDepositorName)) {
+          var tmpSub = rawSubmittedAt;
+          rawSubmittedAt = rawDepositorName;
+          rawDepositorName = tmpSub;
+        } else {
+          rawDepositorName = rawSubmittedAt;
+          rawSubmittedAt = String(val("declDate", 26) || "").trim();
+        }
+      }
+
+      var rawReceipt = String(val("officeReceiptNo", 28) || "").trim();
+      var rawStatus = String(val("officeStatus", 31) || "").trim();
+      if (/^(approved|spproved|active|pending)$/i.test(rawReceipt)) {
+        if (!rawStatus || rawStatus === "Pending") {
+          rawStatus = /active/i.test(rawReceipt) ? "Active" : (/pend/i.test(rawReceipt) ? "Pending" : "Approved");
+        }
+        rawReceipt = "";
+      }
+
+      return {
+        sheetRow: idx + 2,
+        slNo: val("slNo", 0) || (idx + 1),
+        submittedAt: rawSubmittedAt,
+        depositorName: rawDepositorName,
+        fatherName: val("fatherName", 3),
+        dob: val("dob", 4),
+        age: val("age", 5),
+        statusCategory: val("statusCategory", 6),
+        postalAddress: val("postalAddress", 7),
+        landline: val("landline", 8),
+        mobile: val("mobile", 9),
+        email: val("email", 10),
+        occupationType: val("occupationType", 11),
+        occupationDetails: val("occupationDetails", 12),
+        partAAssistance: val("partAAssistance", 13),
+        accountTypes: val("accountTypes", 14),
+        uploadedDocTypes: val("uploadedDocTypes", 15),
+        uploadedDocNames: val("uploadedDocNames", 16),
+        businessNature: val("businessNature", 17),
+        businessAssist: val("businessAssist", 18),
+        professionSpec: val("professionSpec", 19),
+        professionExperienceAssist: val("professionExperienceAssist", 20),
+        infraOffice: val("infraOffice", 21),
+        infraMeeting: val("infraMeeting", 22),
+        infraVehicleFull: val("infraVehicleFull", 23),
+        membershipType: val("membershipType", 24),
+        declPlace: val("declPlace", 25),
+        declDate: val("declDate", 26),
+        signatureName: val("signatureName", 27),
+        officeReceiptNo: rawReceipt,
+        officeAmount: val("officeAmount", 29),
+        officeMembershipNo: val("officeMembershipNo", 30),
+        officeStatus: rawStatus || "Pending"
+      };
+    });
+
+    return ContentService.createTextOutput(JSON.stringify({ status: "success", records: records }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  return ContentService.createTextOutput("SUCCESS: SGRB Vedike Two-Way Google Sheet Webhook is LIVE!");
+}
+
+function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var data = JSON.parse(e.postData.contents);
+  var lastCol = Math.max(sheet.getLastColumn(), HEADERS.length);
+  var sheetHeaders = sheet.getLastRow() &gt; 0
+    ? sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0].map(function(h) { return String(h || "").trim().toLowerCase(); })
+    : [];
+
+  function findColIndex(keywords, fallback1Based) {
+    for (var k = 0; k &lt; keywords.length; k++) {
+      var kw = keywords[k].toLowerCase();
+      for (var c = 0; c &lt; sheetHeaders.length; c++) {
+        if (sheetHeaders[c] === kw || sheetHeaders[c].indexOf(kw) !== -1) {
+          return c + 1;
+        }
+      }
+    }
+    return fallback1Based;
+  }
+
+  if (data.action === "updateOffice") {
+    var targetRow = Number(data.sheetRow);
+    var nameCol = findColIndex(["depositor name", "name of depositor"], 3);
+    var mobileCol = findColIndex(["mobile"], 10);
+    var submittedCol = findColIndex(["submitted at", "timestamp", "entry date"], 2);
+    var lastR = sheet.getLastRow();
+
+    if (lastR &gt;= 2) {
+      var lookup = sheet.getRange(2, 1, lastR - 1, lastCol).getDisplayValues();
+      var cleanName = String(data.depositorName || "").trim().toLowerCase();
+      var cleanMobile = String(data.mobile || "").replace(/\D/g, "").slice(-10);
+      var cleanSubmitted = String(data.submittedAt || "").trim();
+
+      var rowValid = false;
+      if (targetRow &gt;= 2 &amp;&amp; targetRow &lt;= lastR) {
+        var rIdx = targetRow - 2;
+        var rowMobile = String(lookup[rIdx][mobileCol - 1] || "").replace(/\D/g, "").slice(-10);
+        var rowName = String(lookup[rIdx][nameCol - 1] || "").trim().toLowerCase();
+        if ((cleanMobile &amp;&amp; rowMobile === cleanMobile) || (cleanName &amp;&amp; rowName === cleanName)) {
+          rowValid = true;
+        }
+      }
+
+      if (!rowValid) {
+        targetRow = 0;
+        for (var i = 0; i &lt; lookup.length; i++) {
+          var lName = String(lookup[i][nameCol - 1] || "").trim().toLowerCase();
+          var lMobile = String(lookup[i][mobileCol - 1] || "").replace(/\D/g, "").slice(-10);
+          var lSub = String(lookup[i][submittedCol - 1] || "").trim();
+          if (cleanSubmitted &amp;&amp; lSub === cleanSubmitted &amp;&amp; lName === cleanName) {
+            targetRow = i + 2;
+            break;
+          }
+          if (cleanName &amp;&amp; cleanMobile &amp;&amp; lName === cleanName &amp;&amp; lMobile === cleanMobile) {
+            targetRow = i + 2;
+            break;
+          }
+        }
+      }
+    }
+
+    if (targetRow &gt;= 2 &amp;&amp; targetRow &lt;= sheet.getLastRow()) {
+      var receiptCol = findColIndex(["office use - fee paid receipt", "receipt no"], 29);
+      var amountCol = findColIndex(["office use - amount", "amount (inr)", "amount"], 30);
+      var memNoCol = findColIndex(["office use - membership no", "membership no"], 31);
+      var statusCol = findColIndex(["office use - status"], 32);
+
+      var cleanRecOut = String(data.officeReceiptNo || "").trim();
+      var cleanStatOut = String(data.officeStatus || "Pending").trim();
+      if (/^(approved|spproved|active|pending)$/i.test(cleanRecOut)) {
+        if (!cleanStatOut || cleanStatOut === "Pending") {
+          cleanStatOut = /active/i.test(cleanRecOut) ? "Active" : (/pend/i.test(cleanRecOut) ? "Pending" : "Approved");
+        }
+        cleanRecOut = "";
+      }
+
+      sheet.getRange(targetRow, receiptCol).setValue(cleanRecOut);
+      sheet.getRange(targetRow, amountCol).setValue(data.officeAmount || "");
+      sheet.getRange(targetRow, memNoCol).setValue(data.officeMembershipNo || "");
+      sheet.getRange(targetRow, statusCol).setValue(cleanStatOut);
+      SpreadsheetApp.flush();
+
+      return ContentService.createTextOutput(JSON.stringify({ status: "updated", sheetRow: targetRow }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+    return ContentService.createTextOutput(JSON.stringify({ status: "not_found" }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (data.action === "uploadDocumentsOnly") {
+    var lastRowDoc = sheet.getLastRow();
+    var targetRowDoc = 0;
+    var nColD = findColIndex(["depositor name", "name of depositor"], 3);
+    var mColD = findColIndex(["mobile"], 10);
+    var mnColD = findColIndex(["office use - membership no", "membership no"], 31);
+    var docTypesColD = findColIndex(["uploaded document categories"], 16);
+    var docNamesColD = findColIndex(["uploaded file names"], 17);
+    var sigColD = findColIndex(["digital signature", "signature"], 28);
+
+    var qNameDoc = String(data.depositorName || "").trim().toLowerCase().replace(/\s+/g, " ");
+    var qMobDoc = String(data.mobile || "").replace(/\D/g, "").slice(-10);
+    var matchedMemNo = "Member";
+    var matchedName = String(data.depositorName || "Member").trim();
+
+    if (lastRowDoc &gt;= 2) {
+      var rowsDoc = sheet.getRange(2, 1, lastRowDoc - 1, lastCol).getDisplayValues();
+      for (var dIdx = 0; dIdx &lt; rowsDoc.length; dIdx++) {
+        var rNameDoc = String(rowsDoc[dIdx][nColD - 1] || "").trim().toLowerCase().replace(/\s+/g, " ");
+        var rMobDoc = String(rowsDoc[dIdx][mColD - 1] || "").replace(/\D/g, "").slice(-10);
+        if ((qMobDoc &amp;&amp; qMobDoc.length === 10 &amp;&amp; rMobDoc === qMobDoc) || (qNameDoc &amp;&amp; rNameDoc === qNameDoc)) {
+          targetRowDoc = dIdx + 2;
+          matchedMemNo = String(rowsDoc[dIdx][mnColD - 1] || "").trim() || ("Row" + targetRowDoc);
+          matchedName = String(rowsDoc[dIdx][nColD - 1] || matchedName).trim();
+          break;
+        }
+      }
+    }
+
+    function getOrCreateFolderDoc(parent, name) {
+      var folders = parent.getFoldersByName(name);
+      return folders.hasNext() ? folders.next() : parent.createFolder(name);
+    }
+
+    function saveDataUrlDoc(folder, dataUrl, fileName) {
+      if (!dataUrl || typeof dataUrl !== "string" || dataUrl.indexOf("base64,") === -1) return "";
+      var parts = dataUrl.split("base64,");
+      var mimeMatch = parts[0].match(/data:([^;]+);/);
+      var mimeType = mimeMatch ? mimeMatch[1] : "image/png";
+      var decoded = Utilities.base64Decode(parts[1]);
+      var blob = Utilities.newBlob(decoded, mimeType, fileName);
+      var file = folder.createFile(blob);
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      return file.getUrl();
+    }
+
+    var rootF = getOrCreateFolderDoc(DriveApp.getRootFolder(), "SGRB Vedike Uploads");
+    var safeMemName = matchedName.replace(/[\\\/:*?"&lt;&gt;|]/g, "_").trim();
+    var memF = getOrCreateFolderDoc(rootF, matchedMemNo + " - " + safeMemName);
+
+    var savedDocLinks = [];
+    var savedDocCats = [];
+    if (Array.isArray(data.uploadedDocFiles)) {
+      for (var uDoc = 0; uDoc &lt; data.uploadedDocFiles.length; uDoc++) {
+        var docItem = data.uploadedDocFiles[uDoc];
+        if (docItem &amp;&amp; docItem.dataUrl) {
+          var fName = (docItem.category ? docItem.category + " - " : "") + (docItem.name || ("document_" + (uDoc + 1)));
+          var fUrl = saveDataUrlDoc(memF, docItem.dataUrl, fName);
+          if (fUrl) {
+            savedDocLinks.push((docItem.category || "Doc") + ": " + fUrl);
+            if (docItem.category) savedDocCats.push(docItem.category);
+          }
+        }
+      }
+    }
+
+    var savedSigUrl = "";
+    if (data.signatureDataUrl &amp;&amp; data.signatureDataUrl.indexOf("base64,") !== -1) {
+      savedSigUrl = saveDataUrlDoc(memF, data.signatureDataUrl, "Signature_" + safeMemName + ".png");
+    }
+
+    if (targetRowDoc &gt;= 2) {
+      if (savedDocLinks.length &gt; 0 &amp;&amp; docNamesColD &gt;= 1) {
+        var oldDocLinks = String(sheet.getRange(targetRowDoc, docNamesColD).getValue() || "").trim();
+        var mergedLinks = oldDocLinks &amp;&amp; oldDocLinks.indexOf("http") !== -1
+          ? oldDocLinks + ", " + savedDocLinks.join(", ")
+          : savedDocLinks.join(", ");
+        sheet.getRange(targetRowDoc, docNamesColD).setValue(mergedLinks);
+      }
+      if (savedDocCats.length &gt; 0 &amp;&amp; docTypesColD &gt;= 1) {
+        var oldCats = String(sheet.getRange(targetRowDoc, docTypesColD).getValue() || "").trim();
+        var mergedCats = oldCats ? oldCats + ", " + savedDocCats.join(", ") : savedDocCats.join(", ");
+        sheet.getRange(targetRowDoc, docTypesColD).setValue(mergedCats);
+      }
+      if (savedSigUrl &amp;&amp; sigColD &gt;= 1) {
+        sheet.getRange(targetRowDoc, sigColD).setValue(matchedName + " (" + savedSigUrl + ")");
+      }
+      SpreadsheetApp.flush();
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({
+      status: targetRowDoc &gt;= 2 ? "updated_documents" : "saved_to_drive_only",
+      sheetRow: targetRowDoc,
+      membershipNo: matchedMemNo,
+      docCount: savedDocLinks.length,
+      signatureSaved: Boolean(savedSigUrl)
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (data.action === "cleanupDuplicates") {
+    var lastRowClean = sheet.getLastRow();
+    if (lastRowClean &lt;= 1) {
+      return ContentService.createTextOutput(JSON.stringify({ status: "success", removed: 0, fixedReceipts: 0 }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    var nColC = findColIndex(["depositor name", "name of depositor"], 3) - 1;
+    var subColC = findColIndex(["submitted at", "timestamp", "entry date"], 2) - 1;
+    var ddColC = findColIndex(["declaration - date"], 27) - 1;
+    var mColC = findColIndex(["mobile"], 10) - 1;
+    var rcColC = findColIndex(["office use - fee paid receipt", "receipt no"], 29) - 1;
+    var mnColC = findColIndex(["office use - membership no", "membership no", "member no"], 31) - 1;
+    var mtColC = findColIndex(["declaration - membership type", "membership type"], 25) - 1;
+    var stColC = findColIndex(["office use - status"], 32) - 1;
+
+    var grid = sheet.getRange(2, 1, lastRowClean - 1, lastCol).getDisplayValues();
+    var fixedReceipts = 0;
+
+    function pad3Clean(num) {
+      var s = String(num);
+      while (s.length &lt; 3) s = "0" + s;
+      return s;
+    }
+
+    var maxLM = 0;
+    var maxOYM = 0;
+    for (var mIdx = 0; mIdx &lt; grid.length; mIdx++) {
+      var existingMn = String(grid[mIdx][mnColC] || "").trim();
+      var lmMatch = existingMn.match(/^LM-(\d+)$/i);
+      var oymMatch = existingMn.match(/^OYM-(\d+)$/i);
+      if (lmMatch) maxLM = Math.max(maxLM, parseInt(lmMatch[1], 10));
+      if (oymMatch) maxOYM = Math.max(maxOYM, parseInt(oymMatch[1], 10));
+    }
+
+    var looksLikeDateTimeRow = function(s) {
+      return /\d{4}[-\/]\d{1,2}[-\/]\d{1,2}|\d{1,2}[-\/]\d{1,2}[-\/]\d{2,4}|\d{1,2}:\d{2}/.test(s);
+    };
+
+    for (var sIdx = 0; sIdx &lt; grid.length; sIdx++) {
+      var sCell = String(grid[sIdx][subColC] || "").trim();
+      var nCell = String(grid[sIdx][nColC] || "").trim();
+      if (sCell &amp;&amp; !looksLikeDateTimeRow(sCell)) {
+        if (looksLikeDateTimeRow(nCell)) {
+          grid[sIdx][subColC] = nCell;
+          grid[sIdx][nColC] = sCell;
+        } else {
+          grid[sIdx][nColC] = sCell;
+          grid[sIdx][subColC] = String(grid[sIdx][ddColC] || "").trim();
+        }
+        sheet.getRange(sIdx + 2, subColC + 1).setValue(grid[sIdx][subColC]);
+        sheet.getRange(sIdx + 2, nColC + 1).setValue(grid[sIdx][nColC]);
+      }
+
+      var rCell = String(grid[sIdx][rcColC] || "").trim();
+      if (/^(approved|spproved|active|pending)$/i.test(rCell)) {
+        var mappedStatus = /active/i.test(rCell) ? "Active" : (/pend/i.test(rCell) ? "Pending" : "Approved");
+        if (!grid[sIdx][stColC] || grid[sIdx][stColC] === "Pending") {
+          grid[sIdx][stColC] = mappedStatus;
+        }
+        grid[sIdx][rcColC] = "";
+        sheet.getRange(sIdx + 2, rcColC + 1).setValue("");
+        sheet.getRange(sIdx + 2, stColC + 1).setValue(grid[sIdx][stColC]);
+        fixedReceipts++;
+      }
+
+      var currentMn = String(grid[sIdx][mnColC] || "").trim();
+      if (!currentMn &amp;&amp; mnColC &gt;= 0) {
+        var rowMemType = String(grid[sIdx][mtColC] || "").toLowerCase();
+        var isOneYear = rowMemType.indexOf("one year") !== -1 || rowMemType.indexOf("ordinary") !== -1 || rowMemType.indexOf("oym") !== -1;
+        var assignedMn = isOneYear ? ("OYM-" + pad3Clean(++maxOYM)) : ("LM-" + pad3Clean(++maxLM));
+        grid[sIdx][mnColC] = assignedMn;
+        sheet.getRange(sIdx + 2, mnColC + 1).setValue(assignedMn);
+      }
+    }
+
+    var seen = {};
+    var rowsToDelete = [];
+    var rank = { "Active": 3, "Approved": 2, "Pending": 1 };
+
+    for (var rIdxC = 0; rIdxC &lt; grid.length; rIdxC++) {
+      var dName = String(grid[rIdxC][nColC] || "").trim().toLowerCase().replace(/\s+/g, " ");
+      var dMob = String(grid[rIdxC][mColC] || "").replace(/\D/g, "").slice(-10);
+      if (!dName &amp;&amp; !dMob) continue;
+      var dKey = dName + "|" + dMob;
+
+      if (seen[dKey] === undefined) {
+        seen[dKey] = rIdxC;
+      } else {
+        var keepIdx = seen[dKey];
+        var keepRank = rank[grid[keepIdx][stColC]] || 0;
+        var currRank = rank[grid[rIdxC][stColC]] || 0;
+
+        if (currRank &gt; keepRank) {
+          for (var c = 0; c &lt; lastCol; c++) {
+            if (!grid[rIdxC][c] &amp;&amp; grid[keepIdx][c]) grid[rIdxC][c] = grid[keepIdx][c];
+          }
+          sheet.getRange(rIdxC + 2, 1, 1, lastCol).setValues([grid[rIdxC]]);
+          rowsToDelete.push(keepIdx + 2);
+          seen[dKey] = rIdxC;
+        } else {
+          for (var c2 = 0; c2 &lt; lastCol; c2++) {
+            if (!grid[keepIdx][c2] &amp;&amp; grid[rIdxC][c2]) grid[keepIdx][c2] = grid[rIdxC][c2];
+          }
+          sheet.getRange(keepIdx + 2, 1, 1, lastCol).setValues([grid[keepIdx]]);
+          rowsToDelete.push(rIdxC + 2);
+        }
+      }
+    }
+
+    rowsToDelete.sort(function(a, b) { return b - a; });
+    for (var d = 0; d &lt; rowsToDelete.length; d++) {
+      sheet.deleteRow(rowsToDelete[d]);
+    }
+    SpreadsheetApp.flush();
+
+    return ContentService.createTextOutput(JSON.stringify({ status: "success", removed: rowsToDelete.length, fixedReceipts: fixedReceipts }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(HEADERS);
+  }
+
+  var activeLastCol = Math.max(sheet.getLastColumn(), HEADERS.length);
+  sheetHeaders = sheet.getRange(1, 1, 1, activeLastCol).getDisplayValues()[0].map(function(h) {
+    return String(h || "").trim().toLowerCase();
+  });
+
+  var lastDataRow = sheet.getLastRow();
+  var slNoColIdx = findColIndex(["sl no", "sl. no", "serial", "s.no", "sr no"], 1) - 1;
+  if (slNoColIdx &lt; 0) slNoColIdx = 0;
+
+  var subAtColIdx = findColIndex(["submitted at", "timestamp", "entry date"], 2) - 1;
+  if (subAtColIdx === slNoColIdx) subAtColIdx = slNoColIdx + 1;
+
+  var nextSlNo = 1;
+  if (lastDataRow &gt;= 2) {
+    var slColVals = sheet.getRange(2, slNoColIdx + 1, lastDataRow - 1, 1).getValues();
+    var maxSlNo = 0;
+    for (var s = 0; s &lt; slColVals.length; s++) {
+      var parsedSl = parseInt(String(slColVals[s][0] || "").replace(/[^\d]/g, ""), 10);
+      if (!isNaN(parsedSl) &amp;&amp; parsedSl &gt; maxSlNo) {
+        maxSlNo = parsedSl;
+      }
+    }
+    nextSlNo = maxSlNo &gt; 0 ? maxSlNo + 1 : lastDataRow;
+  }
+
+  var fieldMatchers = [
+    { keys: ["sl no", "sl. no", "serial", "s.no", "sr no"], val: nextSlNo },
+    { keys: ["submitted at", "timestamp", "entry date"], val: data.submittedAt },
+    { keys: ["depositor name", "name of depositor"], val: data.depositorName },
+    { keys: ["father name", "father's", "husband"], val: data.fatherName },
+    { keys: ["dob", "date of birth"], val: data.dob },
+    { keys: ["age"], val: data.age },
+    { keys: ["status category"], val: data.statusCategory },
+    { keys: ["postal address", "address"], val: data.postalAddress },
+    { keys: ["landline"], val: data.landline },
+    { keys: ["mobile"], val: data.mobile },
+    { keys: ["email"], val: data.email },
+    { keys: ["occupation category"], val: data.occupationType },
+    { keys: ["occupation / dept", "occupation details", "post details"], val: data.occupationDetails },
+    { keys: ["5. assistance", "service to association"], val: data.partAAssistance },
+    { keys: ["sgrb account types", "account types"], val: data.accountTypes },
+    { keys: ["uploaded document categories"], val: data.uploadedDocTypes },
+    { keys: ["uploaded file names"], val: data.uploadedDocNames },
+    { keys: ["nature of business"], val: data.businessNature },
+    { keys: ["business assistance"], val: data.businessAssist },
+    { keys: ["professional specialization"], val: data.professionSpec },
+    { keys: ["professional experience assistance"], val: data.professionExperienceAssist },
+    { keys: ["space for running office"], val: data.infraOffice },
+    { keys: ["space for conducting meetings"], val: data.infraMeeting },
+    { keys: ["vehicle support"], val: data.infraVehicleFull },
+    { keys: ["membership type"], val: data.membershipType },
+    { keys: ["declaration - place", "place"], val: data.declPlace },
+    { keys: ["declaration - date"], val: data.declDate },
+    { keys: ["digital signature", "signature"], val: data.signatureName },
+    { keys: ["receipt no"], val: data.officeReceiptNo },
+    { keys: ["amount"], val: data.officeAmount },
+    { keys: ["membership no"], val: data.officeMembershipNo },
+    { keys: ["office use - status"], val: data.officeStatus || "Pending" }
+  ];
+
+  var rowToWrite = new Array(activeLastCol).fill("");
+  for (var f = 0; f &lt; fieldMatchers.length; f++) {
+    var colPos = findColIndex(fieldMatchers[f].keys, f + 1) - 1;
+    if (colPos &gt;= 0 &amp;&amp; colPos &lt; rowToWrite.length) {
+      rowToWrite[colPos] = fieldMatchers[f].val !== undefined &amp;&amp; fieldMatchers[f].val !== null ? fieldMatchers[f].val : "";
+    }
+  }
+
+  rowToWrite[slNoColIdx] = nextSlNo;
+  if (subAtColIdx &gt;= 0 &amp;&amp; subAtColIdx &lt; rowToWrite.length) {
+    rowToWrite[subAtColIdx] = data.submittedAt || new Date().toLocaleString("en-IN");
+  }
+  var depNameColIdx = findColIndex(["depositor name", "name of depositor"], 3) - 1;
+  if (depNameColIdx &gt;= 0 &amp;&amp; depNameColIdx &lt; rowToWrite.length &amp;&amp; depNameColIdx !== slNoColIdx &amp;&amp; depNameColIdx !== subAtColIdx) {
+    rowToWrite[depNameColIdx] = data.depositorName || "";
+  }
+
+  var memNoColIdx = findColIndex(["office use - membership no", "membership no"], 31) - 1;
+  var memTypeStr = String(data.membershipType || "").toLowerCase();
+  var memPrefix = (memTypeStr.indexOf("one year") !== -1 || memTypeStr.indexOf("ordinary") !== -1 || memTypeStr.indexOf("oym") !== -1) ? "OYM" : "LM";
+
+  function pad3(num) {
+    var s = String(num);
+    while (s.length &lt; 3) s = "0" + s;
+    return s;
+  }
+
+  function getNextMembershipNo(prefix) {
+    var maxNum = 0;
+    var rLast = sheet.getLastRow();
+    if (rLast &gt;= 2 &amp;&amp; memNoColIdx &gt;= 0) {
+      var memVals = sheet.getRange(2, memNoColIdx + 1, rLast - 1, 1).getDisplayValues();
+      var re = new RegExp("^" + prefix + "-(\\d+)$", "i");
+      for (var i = 0; i &lt; memVals.length; i++) {
+        var cellVal = String(memVals[i][0] || "").trim();
+        var match = cellVal.match(re);
+        if (match) {
+          var n = parseInt(match[1], 10);
+          if (!isNaN(n) &amp;&amp; n &gt; maxNum) maxNum = n;
+        }
+      }
+    }
+    return prefix + "-" + pad3(maxNum + 1);
+  }
+
+  var generatedMemNo = String(data.officeMembershipNo || "").trim();
+  if (!generatedMemNo) {
+    generatedMemNo = getNextMembershipNo(memPrefix);
+  }
+  if (memNoColIdx &gt;= 0 &amp;&amp; memNoColIdx &lt; rowToWrite.length) {
+    rowToWrite[memNoColIdx] = generatedMemNo;
+  }
+
+  function getOrCreateFolder(parent, name) {
+    var folders = parent.getFoldersByName(name);
+    return folders.hasNext() ? folders.next() : parent.createFolder(name);
+  }
+
+  function saveDataUrlToDrive(folder, dataUrl, fileName) {
+    if (!dataUrl || typeof dataUrl !== "string" || dataUrl.indexOf("base64,") === -1) return "";
+    var parts = dataUrl.split("base64,");
+    var mimeMatch = parts[0].match(/data:([^;]+);/);
+    var mimeType = mimeMatch ? mimeMatch[1] : "image/png";
+    var decoded = Utilities.base64Decode(parts[1]);
+    var blob = Utilities.newBlob(decoded, mimeType, fileName);
+    var file = folder.createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return file.getUrl();
+  }
+
+  try {
+    var hasDocs = Array.isArray(data.uploadedDocFiles) &amp;&amp; data.uploadedDocFiles.length &gt; 0;
+    var hasSig = data.signatureDataUrl &amp;&amp; data.signatureDataUrl.indexOf("base64,") !== -1;
+    if (hasDocs || hasSig) {
+      var rootFolder = getOrCreateFolder(DriveApp.getRootFolder(), "SGRB Vedike Uploads");
+      var safeMemberName = String(data.depositorName || "Member").replace(/[\\\/:*?"&lt;&gt;|]/g, "_").trim();
+      var memberFolder = getOrCreateFolder(rootFolder, generatedMemNo + " - " + safeMemberName);
+
+      if (hasDocs) {
+        var docLinks = [];
+        for (var u = 0; u &lt; data.uploadedDocFiles.length; u++) {
+          var docObj = data.uploadedDocFiles[u];
+          if (docObj &amp;&amp; docObj.dataUrl) {
+            var docName = (docObj.category ? docObj.category + " - " : "") + (docObj.name || ("document_" + (u + 1)));
+            var docUrl = saveDataUrlToDrive(memberFolder, docObj.dataUrl, docName);
+            if (docUrl) docLinks.push((docObj.category || "Doc") + ": " + docUrl);
+          }
+        }
+        var docNamesColIdx = findColIndex(["uploaded file names"], 17) - 1;
+        if (docLinks.length &gt; 0 &amp;&amp; docNamesColIdx &gt;= 0 &amp;&amp; docNamesColIdx &lt; rowToWrite.length) {
+          rowToWrite[docNamesColIdx] = docLinks.join(", ");
+        }
+      }
+
+      if (hasSig) {
+        var sigUrl = saveDataUrlToDrive(memberFolder, data.signatureDataUrl, "Signature_" + safeMemberName + ".png");
+        var sigColIdx = findColIndex(["digital signature", "signature"], 28) - 1;
+        if (sigUrl &amp;&amp; sigColIdx &gt;= 0 &amp;&amp; sigColIdx &lt; rowToWrite.length) {
+          rowToWrite[sigColIdx] = (data.signatureName || "") + " (" + sigUrl + ")";
+        }
+      }
+    }
+  } catch (driveErr) {
+    // Do not block application submission if Drive permission is not yet authorized
+  }
+
+  var lastRowCheck = sheet.getLastRow();
+  if (lastRowCheck &gt;= 2) {
+    var existingRows = sheet.getRange(2, 1, lastRowCheck - 1, activeLastCol).getDisplayValues();
+    var incomingName = String(data.depositorName || "").trim().toLowerCase();
+    var incomingMobile = String(data.mobile || "").replace(/\D/g, "").slice(-10);
+    var nCol = findColIndex(["depositor name", "name of depositor"], 3);
+    var mCol = findColIndex(["mobile"], 10);
+    var stCol = findColIndex(["office use - status"], 32);
+    var rcCol = findColIndex(["office use - fee paid receipt", "receipt no"], 29);
+    var amCol = findColIndex(["office use - amount", "amount (inr)", "amount"], 30);
+    var mnCol = findColIndex(["office use - membership no", "membership no"], 31);
+
+    for (var r = 0; r &lt; existingRows.length; r++) {
+      var exName = String(existingRows[r][nCol - 1] || "").trim().toLowerCase();
+      var exMobile = String(existingRows[r][mCol - 1] || "").replace(/\D/g, "").slice(-10);
+      if (incomingName &amp;&amp; incomingMobile &amp;&amp; exName === incomingName &amp;&amp; exMobile === incomingMobile) {
+        var matchedRow = r + 2;
+        var existingSl = parseInt(String(existingRows[r][slNoColIdx] || "").replace(/[^\d]/g, ""), 10);
+        if (!isNaN(existingSl) &amp;&amp; existingSl &gt; 0) {
+          rowToWrite[slNoColIdx] = existingSl;
+        }
+        if (existingRows[r][rcCol - 1]) rowToWrite[rcCol - 1] = existingRows[r][rcCol - 1];
+        if (existingRows[r][amCol - 1]) rowToWrite[amCol - 1] = existingRows[r][amCol - 1];
+        if (existingRows[r][mnCol - 1]) rowToWrite[mnCol - 1] = existingRows[r][mnCol - 1];
+        if (existingRows[r][stCol - 1] &amp;&amp; existingRows[r][stCol - 1] !== "Pending") {
+          rowToWrite[stCol - 1] = existingRows[r][stCol - 1];
+        }
+        sheet.getRange(matchedRow, 1, 1, rowToWrite.length).setValues([rowToWrite]);
+        SpreadsheetApp.flush();
+        return ContentService.createTextOutput(JSON.stringify({ status: "deduplicated_updated", sheetRow: matchedRow, membershipNo: rowToWrite[mnCol - 1] }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
+    }
+  }
+
+  sheet.appendRow(rowToWrite);
+  var appendedRow = sheet.getLastRow();
+  sheet.getRange(appendedRow, slNoColIdx + 1).setValue(nextSlNo);
+  sheet.getRange(appendedRow, subAtColIdx + 1).setValue(data.submittedAt || new Date().toLocaleString("en-IN"));
+  if (depNameColIdx &gt;= 0 &amp;&amp; depNameColIdx !== slNoColIdx &amp;&amp; depNameColIdx !== subAtColIdx) {
+    sheet.getRange(appendedRow, depNameColIdx + 1).setValue(data.depositorName || "");
+  }
+  if (memNoColIdx &gt;= 0) {
+    sheet.getRange(appendedRow, memNoColIdx + 1).setValue(generatedMemNo);
+  }
+  SpreadsheetApp.flush();
+
+  return ContentService.createTextOutput(JSON.stringify({ status: "success", sheetRow: appendedRow, slNo: nextSlNo, membershipNo: generatedMemNo }))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
         </div>
         <div class="flex justify-end gap-2">
           <button type="button" onclick="toggleGuideModal(false)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-4 py-2 rounded-xl">Cancel</button>
