@@ -864,18 +864,19 @@
         <!-- Data Table Container -->
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
           <div class="overflow-x-auto">
-            <table class="w-full min-w-[1120px] text-left border-collapse">
+            <table class="w-full min-w-[1160px] text-left border-collapse">
               <thead>
                 <tr class="bg-navy-900 text-white text-[11px] uppercase tracking-wider">
-                  <th class="py-3.5 px-4 font-semibold w-[19%]">Depositor &amp; Father's Name</th>
-                  <th class="py-3.5 px-4 font-semibold w-[16%]">Contact &amp; Age/Status</th>
+                  <th class="py-3.5 px-3 font-semibold text-center w-[4%]">Sl No</th>
+                  <th class="py-3.5 px-4 font-semibold w-[18%]">Depositor &amp; Father's Name</th>
+                  <th class="py-3.5 px-4 font-semibold w-[15%]">Contact &amp; Age/Status</th>
                   <th class="py-3.5 px-4 font-semibold w-[15%]">SGRB Accounts &amp; Docs</th>
-                  <th class="py-3.5 px-4 font-semibold w-[15%]">Occupation &amp; Expertise</th>
+                  <th class="py-3.5 px-4 font-semibold w-[14%]">Occupation &amp; Expertise</th>
                   <th class="py-3.5 px-3 font-semibold bg-navy-800 w-[9%]">Receipt No.</th>
                   <th class="py-3.5 px-3 font-semibold bg-navy-800 w-[8%]">Amount (₹)</th>
                   <th class="py-3.5 px-3 font-semibold bg-navy-800 w-[9%]">Membership No.</th>
                   <th class="py-3.5 px-3 font-semibold bg-navy-800 w-[5%]">Status</th>
-                  <th class="py-3.5 px-3 font-semibold text-center w-[4%]">Actions</th>
+                  <th class="py-3.5 px-3 font-semibold text-center w-[3%]">Actions</th>
                 </tr>
               </thead>
               <tbody id="records-tbody" class="divide-y divide-slate-200 text-sm">
@@ -946,7 +947,7 @@
             Copy Two-Way Script
           </button>
 <pre id="apps-script-code">const HEADERS = [
-  "Submitted At", "Depositor Name", "Father Name", "DOB", "Age",
+  "Sl No", "Submitted At", "Depositor Name", "Father Name", "DOB", "Age",
   "Status Category", "Postal Address", "Landline", "Mobile", "Email",
   "Part A - 4. Occupation Category", "Part A - 4. Occupation / Dept & Post Details", "Part A - 5. Assistance / Service to Association",
   "Part B - 1. SGRB Account Types", "Part B - 1(b) Uploaded Document Categories", "Part B - 1(b) Uploaded File Names",
@@ -1055,6 +1056,7 @@ function doGet(e) {
     }
 
     var colMap = {
+      slNo: findCol(["sl no", "sl. no", "serial"]),
       submittedAt: findCol(["submitted at", "timestamp", "entry date"]),
       depositorName: findCol(["depositor name", "name of depositor"]),
       fatherName: findCol(["father name", "father's", "husband"]),
@@ -1119,6 +1121,7 @@ function doGet(e) {
       }
       return {
         sheetRow: idx + 2,
+        slNo: idx + 1,
         submittedAt: rawSubmittedAt,
         depositorName: rawDepositorName,
         fatherName: val("fatherName", 2),
@@ -1367,7 +1370,22 @@ function doPost(e) {
   });
 
   // Map every incoming field directly to its matching header column in Row 1
+  var lastDataRow = sheet.getLastRow();
+  var nextSlNo = 1;
+  if (lastDataRow >= 2) {
+    var slColVals = sheet.getRange(2, 1, lastDataRow - 1, 1).getValues();
+    var maxSlNo = 0;
+    for (var s = 0; s < slColVals.length; s++) {
+      var parsedSl = parseInt(String(slColVals[s][0] || "").replace(/[^\d]/g, ""), 10);
+      if (!isNaN(parsedSl) && parsedSl > maxSlNo) {
+        maxSlNo = parsedSl;
+      }
+    }
+    nextSlNo = maxSlNo > 0 ? maxSlNo + 1 : lastDataRow;
+  }
+
   var fieldMatchers = [
+    { keys: ["sl no", "sl. no", "serial", "s.no", "sr no"], val: nextSlNo },
     { keys: ["submitted at", "timestamp", "entry date"], val: data.submittedAt },
     { keys: ["depositor name", "name of depositor"], val: data.depositorName },
     { keys: ["father name", "father's", "husband"], val: data.fatherName },
@@ -1408,26 +1426,39 @@ function doPost(e) {
       rowToWrite[colPos] = fieldMatchers[f].val !== undefined && fieldMatchers[f].val !== null ? fieldMatchers[f].val : "";
     }
   }
+  // Strictly enforce Column A (index 0) = incremental Sl No, and Column B (index 1) = Submitted At
+  var slNoColIdx = findColIndex(["sl no", "sl. no", "serial", "s.no", "sr no"], 1) - 1;
+  if (slNoColIdx < 0 || slNoColIdx >= rowToWrite.length) slNoColIdx = 0;
+  rowToWrite[slNoColIdx] = nextSlNo;
+
+  var subAtColIdx = findColIndex(["submitted at", "timestamp", "entry date"], 2) - 1;
+  if (subAtColIdx === slNoColIdx) subAtColIdx = slNoColIdx + 1;
+  if (subAtColIdx >= 0 && subAtColIdx < rowToWrite.length) {
+    rowToWrite[subAtColIdx] = data.submittedAt || "";
+  }
 
   // Deduplication check before appending: if same Depositor Name + 10-digit Mobile already exists, update existing row instead of duplicating
   var lastRowCheck = sheet.getLastRow();
   if (lastRowCheck >= 2) {
-    var nCol = findColIndex(["depositor name", "name of depositor"], 2);
-    var mCol = findColIndex(["mobile"], 9);
-    var stCol = findColIndex(["office use - status"], 31);
-    var rcCol = findColIndex(["office use - fee paid receipt", "receipt no"], 28);
-    var amCol = findColIndex(["office use - amount", "amount (inr)", "amount"], 29);
-    var mnCol = findColIndex(["office use - membership no", "membership no"], 30);
-
     var existingRows = sheet.getRange(2, 1, lastRowCheck - 1, activeLastCol).getDisplayValues();
     var incomingName = String(data.depositorName || "").trim().toLowerCase();
     var incomingMobile = String(data.mobile || "").replace(/\D/g, "").slice(-10);
+    var nCol = findColIndex(["depositor name", "name of depositor"], 3);
+    var mCol = findColIndex(["mobile"], 10);
+    var stCol = findColIndex(["office use - status"], 32);
+    var rcCol = findColIndex(["office use - fee paid receipt", "receipt no"], 29);
+    var amCol = findColIndex(["office use - amount", "amount (inr)", "amount"], 30);
+    var mnCol = findColIndex(["office use - membership no", "membership no"], 31);
 
     for (var r = 0; r < existingRows.length; r++) {
       var exName = String(existingRows[r][nCol - 1] || "").trim().toLowerCase();
       var exMobile = String(existingRows[r][mCol - 1] || "").replace(/\D/g, "").slice(-10);
       if (incomingName && incomingMobile && exName === incomingName && exMobile === incomingMobile) {
         var matchedRow = r + 2;
+        var existingSl = parseInt(String(existingRows[r][slNoColIdx] || "").replace(/[^\d]/g, ""), 10);
+        if (!isNaN(existingSl) && existingSl > 0) {
+          rowToWrite[slNoColIdx] = existingSl;
+        }
         // Preserve already-approved Office Use fields if the duplicate submission came in as Pending
         if (existingRows[r][rcCol - 1]) rowToWrite[rcCol - 1] = existingRows[r][rcCol - 1];
         if (existingRows[r][amCol - 1]) rowToWrite[amCol - 1] = existingRows[r][amCol - 1];
@@ -1437,6 +1468,20 @@ function doPost(e) {
         }
         sheet.getRange(matchedRow, 1, 1, rowToWrite.length).setValues([rowToWrite]);
         SpreadsheetApp.flush();
+        return ContentService.createTextOutput(JSON.stringify({ status: "deduplicated_updated", sheetRow: matchedRow }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
+    }
+  }
+
+  sheet.appendRow(rowToWrite);
+  if (slNoColIdx >= 0) {
+    sheet.getRange(sheet.getLastRow(), slNoColIdx + 1).setValue(nextSlNo);
+  }
+  if (subAtColIdx >= 0) {
+    sheet.getRange(sheet.getLastRow(), subAtColIdx + 1).setValue(data.submittedAt || "");
+  }
+  SpreadsheetApp.flush();
         return ContentService.createTextOutput(JSON.stringify({ status: "deduplicated_updated", sheetRow: matchedRow }))
           .setMimeType(ContentService.MimeType.JSON);
       }
@@ -2163,6 +2208,7 @@ function doPost(e) {
 
         return `
           <tr class="hover:bg-slate-50 transition align-top">
+            <td class="py-3 px-3 text-center font-bold text-slate-600">${idx + 1}</td>
             <td class="py-3 px-4">
               <div class="font-bold text-navy-900">${escapeHtml(r.depositorName)}</div>
               <div class="text-xs text-slate-500">S/o, W/o: ${escapeHtml(r.fatherName || '-')}</div>
@@ -2301,7 +2347,10 @@ function doPost(e) {
         showToast('No records available to export.', 'warning');
         return;
       }
-      const cleanRows = records.map(({ _duplicateCount, sheetRow, ...rest }) => rest);
+      const cleanRows = records.map(({ _duplicateCount, sheetRow, ...rest }, idx) => ({
+        'Sl No': idx + 1,
+        ...rest
+      }));
       const ws = XLSX.utils.json_to_sheet(cleanRows);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Depositors');
@@ -2314,7 +2363,10 @@ function doPost(e) {
         showToast('No records available to export.', 'warning');
         return;
       }
-      const cleanRows = records.map(({ _duplicateCount, sheetRow, ...rest }) => rest);
+      const cleanRows = records.map(({ _duplicateCount, sheetRow, ...rest }, idx) => ({
+        'Sl No': idx + 1,
+        ...rest
+      }));
       const headers = Object.keys(cleanRows[0]);
       const csv = [
         headers.join(','),
