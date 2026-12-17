@@ -691,15 +691,27 @@
 
   <!-- Webhook Settings Modal -->
   <div id="guide-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
       <div class="bg-navy-900 text-white px-5 py-3.5 flex items-center justify-between">
-        <h3 class="text-sm font-bold">Google Sheet Webhook Settings</h3>
+        <h3 class="text-sm font-bold">Google Sheet Webhook Settings &amp; Two-Way Script</h3>
         <button type="button" onclick="toggleGuideModal(false)" class="text-slate-300 hover:text-white font-bold text-lg leading-none">&times;</button>
       </div>
-      <div class="p-5 space-y-4">
+      <div class="p-5 space-y-4 overflow-y-auto">
         <div>
           <label for="webhookUrlInput" class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Deployed Google Apps Script Web App URL</label>
           <input type="url" id="webhookUrlInput" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none">
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-navy-900 uppercase">Two-Way Sheet Script (Code.gs)</span>
+            <button type="button" onclick="copyAppsScript()" class="bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition">
+              Copy Two-Way Script
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-600">
+            In your Google Sheet, go to <strong>Extensions &rarr; Apps Script</strong>, replace the code in <code>Code.gs</code>, save (<strong>Ctrl+S</strong>), and click <strong>Deploy &rarr; Manage deployments &rarr; Edit &rarr; New version &rarr; Deploy</strong>.
+          </p>
+          <pre id="apps-script-code" class="bg-slate-900 text-emerald-300 text-[10px] leading-relaxed p-3 rounded-lg overflow-x-auto max-h-48">// Paste the latest Code.gs script here from the Code.gs artifact to keep it handy inside the portal.</pre>
         </div>
         <div class="flex justify-end gap-2">
           <button type="button" onclick="toggleGuideModal(false)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-4 py-2 rounded-xl">Cancel</button>
