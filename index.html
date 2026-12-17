@@ -687,8 +687,35 @@
         <button type="button" onclick="closeDetailModal()" class="text-slate-300 hover:text-white font-bold text-lg leading-none">&times;</button>
       </div>
       <div id="detail-modal-content" class="p-5 overflow-y-auto flex-1 space-y-1"></div>
-      <div class="bg-slate-50 border-t border-slate-200 px-5 py-3 flex justify-end">
+      <div class="bg-slate-50 border-t border-slate-200 px-5 py-3 flex justify-end gap-2">
+        <button type="button" onclick="downloadCurrentDetailPDF()" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition">
+          <i data-lucide="file-down" class="w-4 h-4"></i>
+          <span>Download Report (PDF)</span>
+        </button>
         <button type="button" onclick="closeDetailModal()" class="bg-navy-900 text-white text-xs font-bold px-4 py-2 rounded-xl">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Member Submission Confirmation & PDF Download Modal -->
+  <div id="submission-success-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden text-center">
+      <div class="bg-emerald-600 text-white px-6 py-5">
+        <div class="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center mx-auto mb-2">
+          <i data-lucide="check-circle-2" class="w-7 h-7 text-white"></i>
+        </div>
+        <h3 class="text-lg font-extrabold">Application Submitted!</h3>
+        <p class="text-xs text-emerald-100 mt-0.5">Your details have been saved to the Vedike registry.</p>
+      </div>
+      <div class="p-6 space-y-4">
+        <p id="success-modal-summary" class="text-xs text-slate-600"></p>
+        <button type="button" onclick="downloadLastSubmittedPDF()" class="w-full inline-flex items-center justify-center gap-2 bg-navy-900 hover:bg-navy-800 text-white font-bold py-3 px-4 rounded-xl shadow-md text-sm transition">
+          <i data-lucide="file-down" class="w-4 h-4"></i>
+          <span>Download Membership Report (PDF)</span>
+        </button>
+        <button type="button" onclick="closeSuccessModal()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 px-4 rounded-xl text-xs transition">
+          Close
+        </button>
       </div>
     </div>
   </div>
@@ -1897,6 +1924,8 @@ function doPost(e) {
     let hasDrawnSignature = false;
     let duplicateOverrideAllowed = false;
     let isSubmittingForm = false;
+    let lastSubmittedRecord = null;
+    let currentViewedRecord = null;
 
     function calculateAgeAndSeniorStatus() {
       const dobVal = document.getElementById('dob')?.value;
@@ -2248,6 +2277,14 @@ function doPost(e) {
         existingList.unshift(record);
         saveLocalRecords(existingList);
 
+        lastSubmittedRecord = record;
+        const summaryEl = document.getElementById('success-modal-summary');
+        if (summaryEl) {
+          summaryEl.innerHTML = `Thank you, <strong>${escapeHtml(record.depositorName)}</strong> (Mobile: <strong>${escapeHtml(record.mobile)}</strong>). You can download a PDF copy of your submitted membership report for your records below.`;
+        }
+        document.getElementById('submission-success-modal')?.classList.remove('hidden');
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+
         showToast('Application submitted & synced to Google Sheet successfully!', 'success');
         resetApplicationForm();
       } catch (err) {
@@ -2463,6 +2500,7 @@ function doPost(e) {
       const modal = document.getElementById('detail-modal');
       const content = document.getElementById('detail-modal-content');
       if (!rec || !modal || !content) return;
+      currentViewedRecord = rec;
 
       content.innerHTML = Object.entries(rec)
         .filter(([k]) => !k.startsWith('_') && k !== 'uploadedDocFiles' && k !== 'signatureDataUrl')
@@ -2490,6 +2528,115 @@ function doPost(e) {
 
     function closeDetailModal() {
       document.getElementById('detail-modal')?.classList.add('hidden');
+    }
+
+    function closeSuccessModal() {
+      document.getElementById('submission-success-modal')?.classList.add('hidden');
+    }
+
+    function downloadLastSubmittedPDF() {
+      if (!lastSubmittedRecord) {
+        showToast('No recent submission found to download.', 'warning');
+        return;
+      }
+      printMembershipReportPDF(lastSubmittedRecord);
+    }
+
+    function downloadCurrentDetailPDF() {
+      if (!currentViewedRecord) {
+        showToast('No member record selected.', 'warning');
+        return;
+      }
+      printMembershipReportPDF(currentViewedRecord);
+    }
+
+    function printMembershipReportPDF(rec) {
+      const reportFields = [
+        ['Membership No. (Office Use)', rec.officeMembershipNo || 'Auto-assigned on sheet sync'],
+        ['Status', rec.officeStatus || 'Pending'],
+        ['Submitted At', rec.submittedAt || ''],
+        ['Depositor Full Name', rec.depositorName || ''],
+        ['Father / Spouse Name', rec.fatherName || ''],
+        ['Date of Birth / Age', `${rec.dob || ''}${rec.age ? ` (${rec.age} yrs)` : ''}`],
+        ['Status Category', rec.statusCategory || ''],
+        ['Postal Address', rec.postalAddress || ''],
+        ['Mobile / Landline', `${rec.mobile || ''}${rec.landline ? ` / ${rec.landline}` : ''}`],
+        ['Email ID', rec.email || ''],
+        ['Occupation Category', rec.occupationType || ''],
+        ['Occupation / Post Details', rec.occupationDetails || ''],
+        ['Assistance to Association', rec.partAAssistance || ''],
+        ['SGRB Account Types', rec.accountTypes || ''],
+        ['Uploaded Document Types', rec.uploadedDocTypes || ''],
+        ['Uploaded File Names / Links', rec.uploadedDocNames || ''],
+        ['Nature of Business', rec.businessNature || ''],
+        ['Business Assistance', rec.businessAssist || ''],
+        ['Professional Specialization', rec.professionSpec || ''],
+        ['Professional Experience', rec.professionExperienceAssist || ''],
+        ['Space for Office / Meetings', `Office: ${rec.infraOffice || 'No'} | Meetings: ${rec.infraMeeting || 'No'}`],
+        ['Vehicle Support', rec.infraVehicleFull || 'No'],
+        ['Membership Type', rec.membershipType || ''],
+        ['Declaration Place / Date', `${rec.declPlace || ''} / ${rec.declDate || ''}`],
+        ['Typed Applicant Signature', rec.signatureName || ''],
+        ['Receipt No. / Amount', `${rec.officeReceiptNo || '-'} / ${rec.officeAmount || '-'}`]
+      ];
+
+      const rowsHtml = reportFields.map(([label, val]) => `
+        <tr>
+          <td style="padding:7px 10px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;color:#0F2342;width:36%;font-size:12px;">${escapeHtml(label)}</td>
+          <td style="padding:7px 10px;border:1px solid #cbd5e1;color:#1e293b;font-size:12px;word-break:break-word;">${escapeHtml(val || '-')}</td>
+        </tr>
+      `).join('');
+
+      const sigPreviewHtml = rec.signatureDataUrl
+        ? `<div style="margin-top:16px;text-align:right;"><img src="${rec.signatureDataUrl}" alt="Applicant Signature" style="height:56px;display:inline-block;border:1px solid #cbd5e1;padding:4px;border-radius:6px;background:#fff;"><div style="font-size:11px;font-weight:700;color:#0F2342;margin-top:4px;">Applicant Signature</div></div>`
+        : `<div style="margin-top:24px;text-align:right;font-size:12px;color:#0F2342;"><strong>${escapeHtml(rec.signatureName || '')}</strong><br><span style="font-size:11px;color:#64748b;">Applicant Signature</span></div>`;
+
+      const win = window.open('', '_blank', 'width=850,height=950');
+      if (!win) {
+        showToast('Please allow pop-ups in your browser to download the PDF report.', 'warning');
+        return;
+      }
+
+      win.document.write(`
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+          <meta charset="UTF-8">
+          <title>SGRB Vedike Membership Report - ${escapeHtml(rec.depositorName || 'Member')}</title>
+          <style>
+            @page { size: A4; margin: 14mm; }
+            body { font-family: Arial, sans-serif; color: #1e293b; margin: 0; padding: 12px; }
+            .header { background: #0F2342; color: #ffffff; padding: 14px 18px; border-bottom: 4px solid #F59E0B; text-align: center; border-radius: 8px 8px 0 0; }
+            .header h1 { margin: 4px 0; font-size: 16px; }
+            .header p { margin: 2px 0; font-size: 11px; color: #e2e8f0; }
+            .title-bar { text-align: center; margin: 12px 0 10px; font-size: 14px; font-weight: 800; color: #0F2342; text-transform: uppercase; letter-spacing: 0.5px; }
+            table { width: 100%; border-collapse: collapse; }
+            .no-print { margin-top: 18px; text-align: center; }
+            .print-btn { background: #0F2342; color: #fff; border: none; padding: 10px 22px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; }
+            @media print { .no-print { display: none; } }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <p style="color:#FEF3C7;font-weight:700;">Reg. No: DRB4/SOR/157/2021-22</p>
+            <h1>SRI GURU RAGHAVENDRA SAHAKARA BANK SHERUDAARARA MATTHU TEVANIDAARARA HITARAKSHANA VEDIKE</h1>
+            <p>No. 1101, 5th Cross, Triveni Road, KN Extension, Yeshwanthapura, Bangalore 560022</p>
+          </div>
+          <div class="title-bar">Online Membership Application Report</div>
+          <table>${rowsHtml}</table>
+          ${sigPreviewHtml}
+          <div class="no-print">
+            <button class="print-btn" onclick="window.print()">Save as PDF / Print</button>
+          </div>
+          <script>
+            window.addEventListener('load', function() {
+              setTimeout(function() { window.print(); }, 350);
+            });
+          <\/script>
+        </body>
+        </html>
+      `);
+      win.document.close();
     }
 
     function exportToExcel() {
